@@ -166,9 +166,12 @@ export function getSubgraphConfig(): SubgraphConfig {
   } else if (selectedNetwork == BASE_SEPOLIA_NETWORK_NAME) {
     return {
       poolManagerAddress: '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408',
-      // USDC (Circle) / WETH 1% (fee 10000, tickSpacing 200, no hooks), initialized at block 37351689
-      stablecoinWrappedNativePoolId: '0x025d03111ace126acfa746647812b6e921f950821df269826b73ccffebec9814',
-      stablecoinIsToken0: true, // USDC is currency0
+      // Kittycorn tWETH/tUSDC 0.05% (fee 500, tickSpacing 10, no hooks), initialized at block 63766137: the pool the
+      // Kittycorn router trades ETH through. Tokenize tokens are priced 1:1 with their underlying everywhere in this
+      // subgraph, so tUSDC per tWETH is used as USD per ETH; ethPriceUSD is 0 before that block. Do not point this
+      // back at Circle USDC/WETH 1% 0x025d0311…9814: it is an idle testnet pool whose price drifted to ~$41k.
+      stablecoinWrappedNativePoolId: '0x5878febc94008e4a0f7659c562f551cbd50630f92c8e3480a913d17146f3dc06',
+      stablecoinIsToken0: false, // tUSDC is currency1 (tWETH 0x5427… sorts below tUSDC 0x9fff…)
       wrappedNativeAddress: '0x4200000000000000000000000000000000000006', // WETH
       minimumNativeLocked: BigDecimal.fromString('0'),
       stablecoinAddresses: [

@@ -24,11 +24,16 @@ export const TUSDC_ADDRESS = '0x9fffc7710fd0df623a4007904516db6b323710a7'
 export const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC
 export const AAVE_USDT_ADDRESS = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a' // underlying of tUSDT
 
-export const REFERENCE_POOL_ID = '0x025d03111ace126acfa746647812b6e921f950821df269826b73ccffebec9814'
-export const REFERENCE_POOL_SQRT_PRICE_X96 = '1825068347415163811313605517900399' // ~1884.52 USDC per ETH
-export const REFERENCE_POOL_TICK = 200905
-// a second reference-pool price so the Bundle moves between two events (~1593 USDC per ETH)
-export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '1985000000000000000000000000000000'
+// Kittycorn tWETH/tUSDC 0.05% (stablecoinWrappedNativePoolId), tWETH is currency0; live slot0 at block 65454715
+export const REFERENCE_POOL_ID = '0x5878febc94008e4a0f7659c562f551cbd50630f92c8e3480a913d17146f3dc06'
+export const REFERENCE_POOL_SQRT_PRICE_X96 = '3254127838498712284806719' // ~1686.98 tUSDC per tWETH
+export const REFERENCE_POOL_TICK = -202014
+// a second reference-pool price so the Bundle moves between two events (1700 tUSDC per tWETH)
+export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '3266660825699135434887405'
+export const REFERENCE_POOL_TICK_MOVED = -201937
+// swap amounts for the reference pool: 1e-8 tWETH out, 0.000017 tUSDC in
+export const REFERENCE_POOL_SWAP_AMOUNT0 = '10000000000'
+export const REFERENCE_POOL_SWAP_AMOUNT1 = '-17'
 
 export const TOKENIZED_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000aa'
 export const UNKNOWN_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000bb'
@@ -87,7 +92,18 @@ export function initializePool(
 }
 
 export function initializeReferencePool(): void {
-  initializePool(REFERENCE_POOL_ID, USDC_ADDRESS, WETH_ADDRESS, REFERENCE_POOL_SQRT_PRICE_X96, REFERENCE_POOL_TICK)
+  initializePool(REFERENCE_POOL_ID, TWETH_ADDRESS, TUSDC_ADDRESS, REFERENCE_POOL_SQRT_PRICE_X96, REFERENCE_POOL_TICK)
+}
+
+/** Swap on the reference pool that moves ethPriceUSD to 1700. */
+export function swapReferencePool(): void {
+  swap(
+    REFERENCE_POOL_ID,
+    REFERENCE_POOL_SQRT_PRICE_X96_MOVED,
+    REFERENCE_POOL_TICK_MOVED,
+    REFERENCE_POOL_SWAP_AMOUNT0,
+    REFERENCE_POOL_SWAP_AMOUNT1,
+  )
 }
 
 /** ModifyLiquidity of +1e12 liquidity on ticks [-600, 600] by `sender` (defaults to an address that is not the Kittycorn PM). */
@@ -117,8 +133,14 @@ export function modifyLiquidity(poolId: string, sender: string = SOME_SENDER): v
   handleModifyLiquidityHelper(event)
 }
 
-/** Swap that moves the pool to `sqrtPriceX96` / `tick`: 1 unit of token0 (6 decimals) in, 0.0005 of token1 (18 decimals) out. */
-export function swap(poolId: string, sqrtPriceX96: string, tick: i32): void {
+/** Swap that moves the pool to `sqrtPriceX96` / `tick`; by default 1 unit of token0 (6 decimals) in, 0.0005 of token1 (18 decimals) out. */
+export function swap(
+  poolId: string,
+  sqrtPriceX96: string,
+  tick: i32,
+  amount0: string = '-1000000',
+  amount1: string = '500000000000000',
+): void {
   const event = new Swap(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
@@ -129,8 +151,8 @@ export function swap(poolId: string, sqrtPriceX96: string, tick: i32): void {
     [
       new ethereum.EventParam('id', ethereum.Value.fromFixedBytes(Bytes.fromHexString(poolId) as Bytes)),
       new ethereum.EventParam('sender', ethereum.Value.fromAddress(Address.fromString(SOME_SENDER))),
-      new ethereum.EventParam('amount0', ethereum.Value.fromSignedBigInt(BigInt.fromString('-1000000'))),
-      new ethereum.EventParam('amount1', ethereum.Value.fromSignedBigInt(BigInt.fromString('500000000000000'))),
+      new ethereum.EventParam('amount0', ethereum.Value.fromSignedBigInt(BigInt.fromString(amount0))),
+      new ethereum.EventParam('amount1', ethereum.Value.fromSignedBigInt(BigInt.fromString(amount1))),
       new ethereum.EventParam('sqrtPriceX96', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(sqrtPriceX96))),
       new ethereum.EventParam('liquidity', ethereum.Value.fromUnsignedBigInt(BigInt.fromString('1000000000000'))),
       new ethereum.EventParam('tick', ethereum.Value.fromI32(tick)),
