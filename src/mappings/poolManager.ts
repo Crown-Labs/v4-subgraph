@@ -7,7 +7,12 @@ import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
 import { ADDRESS_ZERO, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updatePoolDayData, updatePoolHourData } from '../utils/intervalUpdates'
 import { isPoolAllowed } from '../utils/poolAllowlist'
-import { findNativePerToken, getNativePriceInUSD, sqrtPriceX96ToTokenPrices } from '../utils/pricing'
+import {
+  findNativePerToken,
+  getNativePriceInUSD,
+  refreshStablecoinDerivedETH,
+  sqrtPriceX96ToTokenPrices,
+} from '../utils/pricing'
 import {
   fetchTokenDecimals,
   fetchTokenName,
@@ -206,6 +211,11 @@ export function handleInitializeHelper(
   const bundle = Bundle.load('1')!
   bundle.ethPriceUSD = getNativePriceInUSD(stablecoinWrappedNativePoolId, stablecoinIsToken0)
   bundle.save()
+  // initializing the pricing pool moves ethPriceUSD off 0; stablecoins priced while it was 0 hold derivedETH 0
+  // until a swap in this pool, which may come much later (base-sepolia tWETH/tUSDC), so refresh them now
+  if (poolId == stablecoinWrappedNativePoolId) {
+    refreshStablecoinDerivedETH(stablecoinAddresses, bundle.ethPriceUSD, [token0.id, token1.id])
+  }
   updatePoolDayData(poolId, event)
   updatePoolHourData(poolId, event)
   const isToken1Tokenize = getIsTokenize(token1.id, tokenizes)
