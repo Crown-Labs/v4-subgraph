@@ -24,15 +24,13 @@ const BASE_SEPOLIA_NETWORK = 'base-sepolia'
 
 const USDC_ADDRESS = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'
 const WETH_ADDRESS = '0x4200000000000000000000000000000000000006'
-const TWETH_ADDRESS = '0x54270025def2f08333cfbb8a68d9a94b6ac20f20'
-const TUSDC_ADDRESS = '0x9fffc7710fd0df623a4007904516db6b323710a7'
+const TWETH_ADDRESS = '0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6'
+const TUSDC_ADDRESS = '0x752b93a7e89ab4b20bfc99b0d914546849a1d67c'
 const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC, a configured stablecoin
 
-// Kittycorn tWETH/tUSDC 0.05% reference pool (stablecoinWrappedNativePoolId); tWETH is currency0.
-// sqrtPriceX96 / tick are its live Base Sepolia slot0 (StateView.getSlot0, block 65454715): 1686.98 tUSDC per tWETH
-const REFERENCE_POOL_ID = '0x5878febc94008e4a0f7659c562f551cbd50630f92c8e3480a913d17146f3dc06'
-const REFERENCE_POOL_SQRT_PRICE_X96 = '3254127838498712284806719'
-const REFERENCE_POOL_TICK = -202014
+const REFERENCE_POOL_ID = '0x9c166e7bbae79b26acd07c42dce316aa68c934de452d84bd70bcea639bc85460'
+const REFERENCE_POOL_SQRT_PRICE_X96 = '1999057345657282896316609802405402'
+const REFERENCE_POOL_TICK = 202727
 
 // Circle USDC/WETH 1%, the previous reference pool, at its live slot0 (~41,021 USDC per WETH)
 const CIRCLE_POOL_ID = '0x025d03111ace126acfa746647812b6e921f950821df269826b73ccffebec9814'
@@ -123,8 +121,8 @@ function modifyLiquidity(poolId: string): void {
 function initializeReferencePool(): void {
   initializePool(
     REFERENCE_POOL_ID,
-    TWETH_ADDRESS,
     TUSDC_ADDRESS,
+    TWETH_ADDRESS,
     500,
     10,
     REFERENCE_POOL_SQRT_PRICE_X96,
@@ -157,22 +155,21 @@ describe('base-sepolia config', () => {
     dataSourceMock.resetValues()
   })
 
-  test('reference pool tWETH/tUSDC 0.05% sets bundle.ethPriceUSD to tUSDC per tWETH', () => {
+  test('reference pool tUSDC/tWETH 0.05% sets bundle.ethPriceUSD to tUSDC per tWETH', () => {
     initializeReferencePool()
 
-    assertBetween(Bundle.load('1')!.ethPriceUSD, '1686.97', '1686.99', 'ethPriceUSD')
+    assertBetween(Bundle.load('1')!.ethPriceUSD, '1570.75', '1570.76', 'ethPriceUSD')
 
-    // tWETH reads ~$1,687 once a liquidity event prices it
     modifyLiquidity(REFERENCE_POOL_ID)
     const tWETH = Token.load(TWETH_ADDRESS)!
-    assertBetween(tWETH.derivedETH.times(Bundle.load('1')!.ethPriceUSD), '1686.97', '1686.99', 'tWETH USD price')
+    assertBetween(tWETH.derivedETH.times(Bundle.load('1')!.ethPriceUSD), '1570.75', '1570.76', 'tWETH USD price')
   })
 
   test('the Circle USDC/WETH 1% pool no longer moves ethPriceUSD', () => {
     initializeReferencePool()
     initializeCirclePool()
 
-    assertBetween(Bundle.load('1')!.ethPriceUSD, '1686.97', '1686.99', 'ethPriceUSD')
+    assertBetween(Bundle.load('1')!.ethPriceUSD, '1570.75', '1570.76', 'ethPriceUSD')
   })
 
   test('initializing the reference pool reprices stablecoins seen while ethPriceUSD was 0', () => {
@@ -191,7 +188,7 @@ describe('base-sepolia config', () => {
     initializeReferencePool()
     modifyLiquidity(REFERENCE_POOL_ID)
 
-    swapReferencePool() // 1e-8 tWETH out, 0.000017 tUSDC in, price moves to 1700 tUSDC per tWETH
+    swapReferencePool()
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assertBetween(ethPriceUSD, '1699.99', '1700.01', 'ethPriceUSD')
@@ -200,8 +197,8 @@ describe('base-sepolia config', () => {
 
     const pool = Pool.load(REFERENCE_POOL_ID)!
     const expectedTvlETH = pool.totalValueLockedToken0
-      .times(Token.load(TWETH_ADDRESS)!.derivedETH)
-      .plus(pool.totalValueLockedToken1.times(Token.load(TUSDC_ADDRESS)!.derivedETH))
+      .times(Token.load(TUSDC_ADDRESS)!.derivedETH)
+      .plus(pool.totalValueLockedToken1.times(Token.load(TWETH_ADDRESS)!.derivedETH))
     assert.fieldEquals('Pool', REFERENCE_POOL_ID, 'totalValueLockedETH', expectedTvlETH.toString())
   })
 

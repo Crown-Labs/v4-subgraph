@@ -15,25 +15,24 @@ export const BASE_SEPOLIA_NETWORK = 'base-sepolia'
 export const ARBITRUM_ONE_NETWORK = 'arbitrum-one'
 
 export const BASE_SEPOLIA_POOL_MANAGER = '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408'
-export const BASE_SEPOLIA_KITTYCORN_PM = '0xd74e9c7d8299a54173db52e9e5d976050196a625'
+export const BASE_SEPOLIA_KITTYCORN_PM = '0x8d704704c749c2e3c42a0ffae7c8cb07fd8d3887'
 
 export const USDC_ADDRESS = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'
 export const WETH_ADDRESS = '0x4200000000000000000000000000000000000006'
-export const TWETH_ADDRESS = '0x54270025def2f08333cfbb8a68d9a94b6ac20f20'
-export const TUSDC_ADDRESS = '0x9fffc7710fd0df623a4007904516db6b323710a7'
+export const TWETH_ADDRESS = '0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6'
+export const TUSDC_ADDRESS = '0x752b93a7e89ab4b20bfc99b0d914546849a1d67c'
 export const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC
 export const AAVE_USDT_ADDRESS = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a' // underlying of tUSDT
 
-// Kittycorn tWETH/tUSDC 0.05% (stablecoinWrappedNativePoolId), tWETH is currency0; live slot0 at block 65454715
-export const REFERENCE_POOL_ID = '0x5878febc94008e4a0f7659c562f551cbd50630f92c8e3480a913d17146f3dc06'
-export const REFERENCE_POOL_SQRT_PRICE_X96 = '3254127838498712284806719' // ~1686.98 tUSDC per tWETH
-export const REFERENCE_POOL_TICK = -202014
+export const REFERENCE_POOL_ID = '0x9c166e7bbae79b26acd07c42dce316aa68c934de452d84bd70bcea639bc85460'
+// the pool's Initialize values at block 66806918 (~1570.76 tUSDC per tWETH)
+export const REFERENCE_POOL_SQRT_PRICE_X96 = '1999057345657282896316609802405402'
+export const REFERENCE_POOL_TICK = 202727
 // a second reference-pool price so the Bundle moves between two events (1700 tUSDC per tWETH)
-export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '3266660825699135434887405'
-export const REFERENCE_POOL_TICK_MOVED = -201937
-// swap amounts for the reference pool: 1e-8 tWETH out, 0.000017 tUSDC in
-export const REFERENCE_POOL_SWAP_AMOUNT0 = '10000000000'
-export const REFERENCE_POOL_SWAP_AMOUNT1 = '-17'
+export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '1921565191587726726404356176259791'
+export const REFERENCE_POOL_TICK_MOVED = 201936
+export const REFERENCE_POOL_SWAP_AMOUNT0 = '-17'
+export const REFERENCE_POOL_SWAP_AMOUNT1 = '10000000000'
 
 export const TOKENIZED_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000aa'
 export const UNKNOWN_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000bb'
@@ -92,7 +91,7 @@ export function initializePool(
 }
 
 export function initializeReferencePool(): void {
-  initializePool(REFERENCE_POOL_ID, TWETH_ADDRESS, TUSDC_ADDRESS, REFERENCE_POOL_SQRT_PRICE_X96, REFERENCE_POOL_TICK)
+  initializePool(REFERENCE_POOL_ID, TUSDC_ADDRESS, TWETH_ADDRESS, REFERENCE_POOL_SQRT_PRICE_X96, REFERENCE_POOL_TICK)
 }
 
 /** Swap on the reference pool that moves ethPriceUSD to 1700. */
@@ -176,7 +175,7 @@ export function setConfigCollateral(poolId: string): void {
       new ethereum.EventParam('allowCollateral', ethereum.Value.fromBoolean(true)),
       new ethereum.EventParam('maxLTV', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(7000))),
       new ethereum.EventParam('liquidationThreshold', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(8000))),
-      new ethereum.EventParam('liquidationFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
+      new ethereum.EventParam('liquidationDiscount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
     ],
     MOCK_EVENT.receipt,
   )

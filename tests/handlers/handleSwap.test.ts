@@ -85,7 +85,7 @@ function createSetConfigCollateralEvent(poolId: string): SetConfigCollateralEven
       new ethereum.EventParam('allowCollateral', ethereum.Value.fromBoolean(true)),
       new ethereum.EventParam('maxLTV', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(7000))),
       new ethereum.EventParam('liquidationThreshold', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(8000))),
-      new ethereum.EventParam('liquidationFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
+      new ethereum.EventParam('liquidationDiscount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
     ],
     MOCK_EVENT.receipt,
   )
