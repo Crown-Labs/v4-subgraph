@@ -38,6 +38,10 @@ export class SubgraphConfig {
 
   tokenizes: Array<string[]>
 
+  // true when the tTokens are ERC-4626 vaults (kittycorn-contracts #80), so one share is worth convertToAssets(1 share)
+  // of its underlying. false on arbitrum-one, whose older Tokenize has no convertToAssets (the call reverts).
+  tokenizeRateFromVault: boolean
+
   // token overrides are used to override RPC calls for the symbol, name, and
   // decimals for tokens. for new chains this is typically empty.
   tokenOverrides: StaticTokenDefinition[]
@@ -115,6 +119,7 @@ export function getSubgraphConfig(): SubgraphConfig {
         ['0x43297fbd1306f9fcdf96ee3a27e0113e4295d738', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'], // tUSDC
         ['0x93ee5b16f4dde4566b94488b8d929f39df112f60', '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9'], // tUSDT
       ],
+      tokenizeRateFromVault: false,
       tokenOverrides: [
         {
           address: Address.fromString('0x82af49447d8a07e3bd95bd0d56f35241523fbab1'),
@@ -171,6 +176,7 @@ export function getSubgraphConfig(): SubgraphConfig {
         ['0x752b93a7e89ab4b20bfc99b0d914546849a1d67c', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
         ['0x097900840f7884055c0a3c33da0eaf0a03d706a2', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
       ],
+      tokenizeRateFromVault: true,
       tokenOverrides: [],
       poolsToSkip: [],
       restrictPoolsToKnownTokens: true, // Kittycorn-only deployment; see src/utils/poolAllowlist.ts

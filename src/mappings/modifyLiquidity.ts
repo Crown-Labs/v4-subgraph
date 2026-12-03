@@ -38,6 +38,7 @@ export function handleModifyLiquidityHelper(
   const poolManagerAddress = subgraphConfig.poolManagerAddress
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
   const tokenizes = subgraphConfig.tokenizes
+  const tokenizeRateFromVault = subgraphConfig.tokenizeRateFromVault
   const wrappedNativeAddress = subgraphConfig.wrappedNativeAddress
   const stablecoinAddresses = subgraphConfig.stablecoinAddresses
   const minimumNativeLocked = subgraphConfig.minimumNativeLocked
@@ -89,22 +90,24 @@ export function handleModifyLiquidityHelper(
     const amount1 = convertTokenToDecimal(amount1Raw, token1.decimals)
 
     const tokenize0DerivedETH = getTokenizeDerivedETH(
-      token0.id,
+      token0,
       tokenizes,
       wrappedNativeAddress,
       stablecoinAddresses,
       minimumNativeLocked,
+      tokenizeRateFromVault,
     )
     if (tokenize0DerivedETH !== null) {
       token0.derivedETH = tokenize0DerivedETH
     }
 
     const tokenize1DerivedETH = getTokenizeDerivedETH(
-      token1.id,
+      token1,
       tokenizes,
       wrappedNativeAddress,
       stablecoinAddresses,
       minimumNativeLocked,
+      tokenizeRateFromVault,
     )
     if (tokenize1DerivedETH !== null) {
       token1.derivedETH = tokenize1DerivedETH

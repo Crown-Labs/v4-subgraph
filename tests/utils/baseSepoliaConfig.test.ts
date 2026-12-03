@@ -17,7 +17,7 @@ import { Bundle, Pool, PoolManager, Token } from '../../src/types/schema'
 import { ADDRESS_ZERO, ONE_BD } from '../../src/utils/constants'
 import { safeDiv } from '../../src/utils/index'
 import { createAndStoreTestToken, MOCK_EVENT } from '../handlers/constants'
-import { swapReferencePool } from './baseSepoliaFixtures'
+import { mockTokenizeRate, swapReferencePool } from './baseSepoliaFixtures'
 
 // Exercises the real base-sepolia config from src/utils/chains.ts (no injected TEST_CONFIG).
 const BASE_SEPOLIA_NETWORK = 'base-sepolia'
@@ -148,6 +148,8 @@ describe('base-sepolia config', () => {
     mockErc20(WETH_ADDRESS, 'WETH', 18)
     mockErc20(TUSDC_ADDRESS, 'tUSDC', 6)
     mockErc20(TWETH_ADDRESS, 'tWETH', 18)
+    mockTokenizeRate(TUSDC_ADDRESS, 6, '1000000')
+    mockTokenizeRate(TWETH_ADDRESS, 18, '1000000000000000000')
   })
 
   afterEach(() => {

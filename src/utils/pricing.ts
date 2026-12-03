@@ -1,5 +1,6 @@
-import { BigDecimal, BigInt } from '@graphprotocol/graph-ts'
+import { Address, BigDecimal, BigInt, log } from '@graphprotocol/graph-ts'
 
+import { Tokenize } from '../types/PoolManager/Tokenize'
 import { exponentToBigDecimal, safeDiv } from '../utils/index'
 import { Bundle, Pool, Token } from './../types/schema'
 import { ADDRESS_ZERO, ONE_BD, ZERO_BD, ZERO_BI } from './constants'
@@ -141,25 +142,68 @@ export function calculateAmountUSD(
   return amount0.times(token0DerivedETH.times(ethPriceUSD)).plus(amount1.times(token1DerivedETH.times(ethPriceUSD)))
 }
 
+// convertToAssets rounds down, so asking about one share resolves the rate only to 1 / 10^decimals (1e-6 for a
+// 6-decimal tToken). Asking about 10^12 times as many shares resolves it 10^12 times finer, because convertToAssets
+// is linear apart from that rounding.
+const RATE_PROBE_EXTRA_DECIMALS: u8 = 12
+
 /**
- * derivedETH for a tokenize token. The underlying's stored derivedETH is only refreshed when a pool
- * containing the underlying itself is swapped, so copying it would pin the tokenize token to a
- * stale native price (observed: tUSDC priced at ~$2 while ethPriceUSD had moved). Recompute it from
- * the current Bundle instead. Stablecoin and wrapped-native underlyings need no Token entity at all;
- * other underlyings fall back to findNativePerToken over their whitelisted pools. Returns null when
- * the token is not a tokenize token or (for the fallback) its underlying Token does not exist yet.
+ * What one tokenize share is worth in its underlying. Aave yield accrues without any Tokenize event, so it
+ * can only be read from the vault, per block. A reverting vault reads as 1 so that an outage does not zero
+ * every price derived from it.
+ */
+export function getTokenizeRate(token: Token, tokenizeRateFromVault: boolean): BigDecimal {
+  if (!tokenizeRateFromVault) {
+    return ONE_BD
+  }
+  const probe = BigInt.fromI32(10).pow((token.decimals.toI32() as u8) + RATE_PROBE_EXTRA_DECIMALS)
+  const assets = Tokenize.bind(Address.fromString(token.id)).try_convertToAssets(probe)
+  if (assets.reverted) {
+    log.warning('convertToAssets reverted for tokenize {}, using rate 1', [token.id])
+    return ONE_BD
+  }
+  return assets.value.toBigDecimal().div(probe.toBigDecimal())
+}
+
+/**
+ * derivedETH for a tokenize token: the underlying's derivedETH times the vault share rate. The underlying's
+ * stored derivedETH is only refreshed when a pool containing the underlying itself is swapped, so copying it
+ * would pin the tokenize token to a stale native price (observed: tUSDC priced at ~$2 while ethPriceUSD had
+ * moved). Recompute it from the current Bundle instead. Stablecoin and wrapped-native underlyings need no
+ * Token entity at all; other underlyings fall back to findNativePerToken over their whitelisted pools.
+ * Returns null when the token is not a tokenize token or (for the fallback) its underlying Token does not
+ * exist yet.
  */
 export function getTokenizeDerivedETH(
-  tokenizeAddress: string,
+  token: Token,
   tokenizeConfig: Array<string[]>,
   wrappedNativeAddress: string,
   stablecoinAddresses: string[],
   minimumNativeLocked: BigDecimal,
+  tokenizeRateFromVault: boolean,
 ): BigDecimal | null {
-  const underlyingAddress = getTokenizeUnderlyingAddress(tokenizeAddress, tokenizeConfig)
+  const underlyingAddress = getTokenizeUnderlyingAddress(token.id, tokenizeConfig)
   if (underlyingAddress === null) {
     return null
   }
+  const underlyingDerivedETH = getUnderlyingDerivedETH(
+    underlyingAddress,
+    wrappedNativeAddress,
+    stablecoinAddresses,
+    minimumNativeLocked,
+  )
+  if (underlyingDerivedETH === null) {
+    return null
+  }
+  return underlyingDerivedETH.times(getTokenizeRate(token, tokenizeRateFromVault))
+}
+
+function getUnderlyingDerivedETH(
+  underlyingAddress: string,
+  wrappedNativeAddress: string,
+  stablecoinAddresses: string[],
+  minimumNativeLocked: BigDecimal,
+): BigDecimal | null {
   if (underlyingAddress == wrappedNativeAddress || underlyingAddress == ADDRESS_ZERO) {
     return ONE_BD
   }

@@ -39,6 +39,7 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
   const whitelistTokens = subgraphConfig.whitelistTokens
   const nativeTokenDetails = subgraphConfig.nativeTokenDetails
   const tokenizes = subgraphConfig.tokenizes
+  const tokenizeRateFromVault = subgraphConfig.tokenizeRateFromVault
 
   const poolId = event.params.id.toHexString()
   const pool = Pool.load(poolId)
@@ -74,22 +75,24 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
     }
 
     const tokenize0DerivedETH = getTokenizeDerivedETH(
-      token0.id,
+      token0,
       tokenizes,
       wrappedNativeAddress,
       stablecoinAddresses,
       minimumNativeLocked,
+      tokenizeRateFromVault,
     )
     if (tokenize0DerivedETH !== null) {
       token0.derivedETH = tokenize0DerivedETH
     }
 
     const tokenize1DerivedETH = getTokenizeDerivedETH(
-      token1.id,
+      token1,
       tokenizes,
       wrappedNativeAddress,
       stablecoinAddresses,
       minimumNativeLocked,
+      tokenizeRateFromVault,
     )
     if (tokenize1DerivedETH !== null) {
       token1.derivedETH = tokenize1DerivedETH
@@ -185,21 +188,23 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
       // when the pricing pool is a tokenize pool (base-sepolia tWETH/tUSDC), the tokenize derivedETH set above
       // came from the pre-swap ethPriceUSD; recompute it so this pool's TVL uses the price the swap just set
       const refreshed0DerivedETH = getTokenizeDerivedETH(
-        token0.id,
+        token0,
         tokenizes,
         wrappedNativeAddress,
         stablecoinAddresses,
         minimumNativeLocked,
+        tokenizeRateFromVault,
       )
       if (refreshed0DerivedETH !== null) {
         token0.derivedETH = refreshed0DerivedETH
       }
       const refreshed1DerivedETH = getTokenizeDerivedETH(
-        token1.id,
+        token1,
         tokenizes,
         wrappedNativeAddress,
         stablecoinAddresses,
         minimumNativeLocked,
+        tokenizeRateFromVault,
       )
       if (refreshed1DerivedETH !== null) {
         token1.derivedETH = refreshed1DerivedETH
