@@ -144,7 +144,7 @@ export function handleSetConfigCollateralHelper(
   poolCollateral.allowCollateral = event.params.allowCollateral
   poolCollateral.maxLTV = event.params.maxLTV
   poolCollateral.liquidationThreshold = event.params.liquidationThreshold
-  poolCollateral.liquidationFee = event.params.liquidationFee
+  poolCollateral.liquidationFee = event.params.liquidationDiscount
   poolCollateral.save()
 }
 
