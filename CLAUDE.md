@@ -63,7 +63,7 @@ The Bank address lives in two files because the manifest and the mappings are bu
 - `networks.json` → `base-sepolia.KittycornBank` (`address` = the **proxy**, `startBlock` = proxy creation block)
 - `src/utils/chains.ts` → `BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS`
 
-Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBlock 66806777); history of the previous Banks is intentionally not indexed. When the Bank is redeployed, also update the base-sepolia PositionManager / Migrator, the pool id and token order in `stablecoinWrappedNativePoolId` / `stablecoinIsToken0`, and `whitelistTokens` / `tokenizes` in `chains.ts`, and `PositionManager` in `networks.json`. Refresh `abis/KittycornBank.json` as described in `abis/PROVENANCE.md`. `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed.
+Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBlock 66806777); history of the previous Banks is intentionally not indexed. When the Bank is redeployed, also update the base-sepolia PositionManager / Migrator, the pool id and token order in `stablecoinWrappedNativePoolId` / `stablecoinIsToken0`, and `whitelistTokens` / `tokenizes` in `chains.ts`, and `PositionManager` in `networks.json`. Refresh `abis/KittycornBank.json` as described in `abis/PROVENANCE.md`. `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. Check the result with `node scripts/verify-base-sepolia-config.mjs` (read-only; `--config-only` skips the Blockscout lookup).
 
 ### Key Mappings
 
