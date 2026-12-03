@@ -24,7 +24,7 @@ import {
   updateUniswapDayData,
 } from '../utils/intervalUpdates'
 import { getAmount0, getAmount1 } from '../utils/liquidityMath/liquidityAmounts'
-import { calculateAmountUSD, getTokenizeDerivedETH } from '../utils/pricing'
+import { applyTokenizeDerivedETH, calculateAmountUSD } from '../utils/pricing'
 import { createTick } from '../utils/tick'
 
 export function handleModifyLiquidity(event: ModifyLiquidityEvent): void {
@@ -37,11 +37,6 @@ export function handleModifyLiquidityHelper(
 ): void {
   const poolManagerAddress = subgraphConfig.poolManagerAddress
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
-  const tokenizes = subgraphConfig.tokenizes
-  const tokenizeRateFromVault = subgraphConfig.tokenizeRateFromVault
-  const wrappedNativeAddress = subgraphConfig.wrappedNativeAddress
-  const stablecoinAddresses = subgraphConfig.stablecoinAddresses
-  const minimumNativeLocked = subgraphConfig.minimumNativeLocked
 
   const poolId = event.params.id.toHexString()
   const pool = Pool.load(poolId)
@@ -89,29 +84,9 @@ export function handleModifyLiquidityHelper(
     const amount0 = convertTokenToDecimal(amount0Raw, token0.decimals)
     const amount1 = convertTokenToDecimal(amount1Raw, token1.decimals)
 
-    const tokenize0DerivedETH = getTokenizeDerivedETH(
-      token0,
-      tokenizes,
-      wrappedNativeAddress,
-      stablecoinAddresses,
-      minimumNativeLocked,
-      tokenizeRateFromVault,
-    )
-    if (tokenize0DerivedETH !== null) {
-      token0.derivedETH = tokenize0DerivedETH
-    }
+    applyTokenizeDerivedETH(token0, subgraphConfig)
 
-    const tokenize1DerivedETH = getTokenizeDerivedETH(
-      token1,
-      tokenizes,
-      wrappedNativeAddress,
-      stablecoinAddresses,
-      minimumNativeLocked,
-      tokenizeRateFromVault,
-    )
-    if (tokenize1DerivedETH !== null) {
-      token1.derivedETH = tokenize1DerivedETH
-    }
+    applyTokenizeDerivedETH(token1, subgraphConfig)
 
     const amountUSD = calculateAmountUSD(amount0, amount1, token0.derivedETH, token1.derivedETH, bundle.ethPriceUSD)
 

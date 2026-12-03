@@ -186,28 +186,29 @@ export function getTokenizeRate(token: Token, tokenizeRateFromVault: boolean): B
  * Returns null when the token is not a tokenize token or (for the fallback) its underlying Token does not
  * exist yet.
  */
-export function getTokenizeDerivedETH(
-  token: Token,
-  tokenizeConfig: Array<string[]>,
-  wrappedNativeAddress: string,
-  stablecoinAddresses: string[],
-  minimumNativeLocked: BigDecimal,
-  tokenizeRateFromVault: boolean,
-): BigDecimal | null {
-  const underlyingAddress = getTokenizeUnderlyingAddress(token.id, tokenizeConfig)
+export function getTokenizeDerivedETH(token: Token, config: SubgraphConfig): BigDecimal | null {
+  const underlyingAddress = getTokenizeUnderlyingAddress(token.id, config.tokenizes)
   if (underlyingAddress === null) {
     return null
   }
   const underlyingDerivedETH = getUnderlyingDerivedETH(
     underlyingAddress,
-    wrappedNativeAddress,
-    stablecoinAddresses,
-    minimumNativeLocked,
+    config.wrappedNativeAddress,
+    config.stablecoinAddresses,
+    config.minimumNativeLocked,
   )
   if (underlyingDerivedETH === null) {
     return null
   }
-  return underlyingDerivedETH.times(getTokenizeRate(token, tokenizeRateFromVault))
+  return underlyingDerivedETH.times(getTokenizeRate(token, config.tokenizeRateFromVault))
+}
+
+/** Sets token.derivedETH from getTokenizeDerivedETH; leaves it untouched when that returns null. */
+export function applyTokenizeDerivedETH(token: Token, config: SubgraphConfig): void {
+  const derivedETH = getTokenizeDerivedETH(token, config)
+  if (derivedETH !== null) {
+    token.derivedETH = derivedETH
+  }
 }
 
 function getUnderlyingDerivedETH(
