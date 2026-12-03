@@ -3,6 +3,7 @@ import { Address, BigDecimal, BigInt, log } from '@graphprotocol/graph-ts'
 import { Tokenize } from '../types/PoolManager/Tokenize'
 import { exponentToBigDecimal, safeDiv } from '../utils/index'
 import { Bundle, Pool, Token } from './../types/schema'
+import { SubgraphConfig } from './chains'
 import { ADDRESS_ZERO, ONE_BD, ZERO_BD, ZERO_BI } from './constants'
 import { NativeTokenDetails } from './nativeTokenDetails'
 
@@ -24,13 +25,25 @@ export function sqrtPriceX96ToTokenPrices(
   return [price0, price1]
 }
 
-export function getNativePriceInUSD(stablecoinWrappedNativePoolId: string, stablecoinIsToken0: boolean): BigDecimal {
-  const stablecoinWrappedNativePool = Pool.load(stablecoinWrappedNativePoolId)
-  if (stablecoinWrappedNativePool !== null) {
-    return stablecoinIsToken0 ? stablecoinWrappedNativePool.token0Price : stablecoinWrappedNativePool.token1Price
-  } else {
+/** USD per native token, from the stablecoin / wrapped-native pool, with any tToken share rates factored out. */
+export function getNativePriceInUSD(config: SubgraphConfig): BigDecimal {
+  const pool = Pool.load(config.stablecoinWrappedNativePoolId)
+  if (pool === null) {
     return ZERO_BD
   }
+  const token0 = Token.load(pool.token0)!
+  const token1 = Token.load(pool.token1)!
+  const stablecoin = config.stablecoinIsToken0 ? token0 : token1
+  const wrappedNative = config.stablecoinIsToken0 ? token1 : token0
+  const price = config.stablecoinIsToken0 ? pool.token0Price : pool.token1Price
+  return safeDiv(price.times(getShareRate(stablecoin, config)), getShareRate(wrappedNative, config))
+}
+
+function getShareRate(token: Token, config: SubgraphConfig): BigDecimal {
+  if (getTokenizeUnderlyingAddress(token.id, config.tokenizes) === null) {
+    return ONE_BD
+  }
+  return getTokenizeRate(token, config.tokenizeRateFromVault)
 }
 
 /**
@@ -148,9 +161,8 @@ export function calculateAmountUSD(
 const RATE_PROBE_EXTRA_DECIMALS: u8 = 12
 
 /**
- * What one tokenize share is worth in its underlying. Aave yield accrues without any Tokenize event, so it
- * can only be read from the vault, per block. A reverting vault reads as 1 so that an outage does not zero
- * every price derived from it.
+ * What one tokenize share is worth in its underlying, read from the vault because Aave yield accrues without
+ * any Tokenize event. 1 when the vault call reverts.
  */
 export function getTokenizeRate(token: Token, tokenizeRateFromVault: boolean): BigDecimal {
   if (!tokenizeRateFromVault) {

@@ -150,7 +150,7 @@ describe('handleSwap', () => {
 
     handleSwapHelper(SWAP_EVENT, TEST_CONFIG)
 
-    const newEthPrice = getNativePriceInUSD(USDC_WETH_POOL_ID, true)
+    const newEthPrice = getNativePriceInUSD(TEST_CONFIG)
     const newPoolPrices = sqrtPriceX96ToTokenPrices(
       SWAP_FIXTURE.sqrtPriceX96,
       token0,

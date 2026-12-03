@@ -4,6 +4,7 @@ import { assert, beforeEach, clearStore, describe, test } from 'matchstick-as'
 import { handleInitializeHelper } from '../../src/mappings/poolManager'
 import { Initialize } from '../../src/types/PoolManager/PoolManager'
 import { Bundle, Pool } from '../../src/types/schema'
+import { SubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO } from '../../src/utils/constants'
 import { safeDiv } from '../../src/utils/index'
 import { findNativePerToken, getNativePriceInUSD, sqrtPriceX96ToTokenPrices } from '../../src/utils/pricing'
@@ -104,7 +105,7 @@ describe('handleInitialize', () => {
       ['token1Price', expectedPrices[1].toString()],
     ])
 
-    const expectedEthPrice = getNativePriceInUSD(USDC_WETH_POOL_ID, true)
+    const expectedEthPrice = getNativePriceInUSD(TEST_CONFIG)
     assertObjectMatches('Bundle', '1', [['ethPriceUSD', expectedEthPrice.toString()]])
 
     const expectedToken0Price = findNativePerToken(
@@ -125,10 +126,36 @@ describe('handleInitialize', () => {
   })
 })
 
+function nativePriceWith(stablecoinWrappedNativePoolId: string, stablecoinIsToken0: boolean): BigDecimal {
+  const config: SubgraphConfig = {
+    poolManagerAddress: TEST_CONFIG.poolManagerAddress,
+    stablecoinWrappedNativePoolId,
+    stablecoinIsToken0,
+    wrappedNativeAddress: TEST_CONFIG.wrappedNativeAddress,
+    minimumNativeLocked: TEST_CONFIG.minimumNativeLocked,
+    stablecoinAddresses: TEST_CONFIG.stablecoinAddresses,
+    whitelistTokens: TEST_CONFIG.whitelistTokens,
+    tokenOverrides: TEST_CONFIG.tokenOverrides,
+    poolsToSkip: TEST_CONFIG.poolsToSkip,
+    restrictPoolsToKnownTokens: TEST_CONFIG.restrictPoolsToKnownTokens,
+    allowedPoolIds: TEST_CONFIG.allowedPoolIds,
+    poolMappings: TEST_CONFIG.poolMappings,
+    nativeTokenDetails: TEST_CONFIG.nativeTokenDetails,
+    tokenizes: TEST_CONFIG.tokenizes,
+    tokenizeRateFromVault: TEST_CONFIG.tokenizeRateFromVault,
+    kittycornBankAddress: TEST_CONFIG.kittycornBankAddress,
+    kittycornPositionManagerAddress: TEST_CONFIG.kittycornPositionManagerAddress,
+    kittycornMigratorAddress: TEST_CONFIG.kittycornMigratorAddress,
+  }
+  return getNativePriceInUSD(config)
+}
+
 describe('getEthPriceInUSD', () => {
   beforeEach(() => {
     clearStore()
     createAndStoreTestPool(USDC_WETH_05_MAINNET_POOL_FIXTURE)
+    createAndStoreTestToken(USDC_MAINNET_FIXTURE)
+    createAndStoreTestToken(WETH_MAINNET_FIXTURE)
   })
 
   test('success - stablecoin is token0', () => {
@@ -136,7 +163,7 @@ describe('getEthPriceInUSD', () => {
     pool.token0Price = BigDecimal.fromString('1')
     pool.save()
 
-    const ethPriceUSD = getNativePriceInUSD(USDC_WETH_POOL_ID, true)
+    const ethPriceUSD = getNativePriceInUSD(TEST_CONFIG)
 
     assert.assertTrue(ethPriceUSD == BigDecimal.fromString('1'))
   })
@@ -146,7 +173,7 @@ describe('getEthPriceInUSD', () => {
     pool.token1Price = BigDecimal.fromString('1')
     pool.save()
 
-    const ethPriceUSD = getNativePriceInUSD(USDC_WETH_POOL_ID, false)
+    const ethPriceUSD = nativePriceWith(USDC_WETH_POOL_ID, false)
 
     assert.assertTrue(ethPriceUSD == BigDecimal.fromString('1'))
   })
@@ -157,7 +184,7 @@ describe('getEthPriceInUSD', () => {
     pool.token1Price = BigDecimal.fromString('1')
     pool.save()
 
-    const ethPriceUSD = getNativePriceInUSD(ADDRESS_ZERO, true)
+    const ethPriceUSD = nativePriceWith(ADDRESS_ZERO, true)
     assert.assertTrue(ethPriceUSD == BigDecimal.fromString('0'))
   })
 })
