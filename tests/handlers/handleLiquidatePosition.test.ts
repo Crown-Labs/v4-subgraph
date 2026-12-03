@@ -10,8 +10,11 @@ import {
   test,
 } from 'matchstick-as'
 
-import { handleLiquidatePositionHelper } from '../../src/mappings/bank'
-import { LiquidatePosition as LiquidatePositionEvent } from '../../src/types/KittycornBank/KittycornBank'
+import { handleLiquidatePositionHelper, LiquidationFields } from '../../src/mappings/bank'
+import {
+  Liquidate as LiquidateEvent,
+  LiquidatePosition as LiquidatePositionEvent,
+} from '../../src/types/KittycornBank/KittycornBank'
 import { LiquidityPosition, Position } from '../../src/types/schema'
 import {
   createAndStoreTestPool,
@@ -28,8 +31,33 @@ import {
 const TOKEN_ID = 7
 const POSITION_ID = 3
 const OWNER = '0xa11ce00000000000000000000000000000000001'
+const USDC_DECIMALS = 6
+const LIQUIDATE_PRICE = 1000000
+const POSITION_VALUE = 1000
+const LIQUIDATE_REPAY_AMOUNT = 900
+const DISCOUNT_VALUE = 5
+const EXPECTED_REPAY_VALUE = BigInt.fromI32(LIQUIDATE_REPAY_AMOUNT)
+  .times(BigInt.fromI32(LIQUIDATE_PRICE))
+  .div(BigInt.fromI32(10).pow(USDC_DECIMALS as u8))
 
-function liquidateEvent(surplusAmount: string): LiquidatePositionEvent {
+function liquidateParams(tokenName: string, feeName: string, surplusAmount: string): ethereum.EventParam[] {
+  return [
+    new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(POSITION_ID))),
+    new ethereum.EventParam('tokenId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(TOKEN_ID))),
+    new ethereum.EventParam('owner', ethereum.Value.fromAddress(Address.fromString(OWNER))),
+    new ethereum.EventParam(tokenName, ethereum.Value.fromAddress(Address.fromString(USDC_MAINNET_FIXTURE.address))),
+    new ethereum.EventParam('liquidatePrice', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(LIQUIDATE_PRICE))),
+    new ethereum.EventParam('positionValue', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(POSITION_VALUE))),
+    new ethereum.EventParam(
+      'liquidateRepayAmount',
+      ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(LIQUIDATE_REPAY_AMOUNT)),
+    ),
+    new ethereum.EventParam(feeName, ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(DISCOUNT_VALUE))),
+    new ethereum.EventParam('surplusAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(surplusAmount))),
+  ]
+}
+
+function liquidatePositionEvent(surplusAmount: string): LiquidatePositionEvent {
   return new LiquidatePositionEvent(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
@@ -37,22 +65,40 @@ function liquidateEvent(surplusAmount: string): LiquidatePositionEvent {
     MOCK_EVENT.logType,
     MOCK_EVENT.block,
     MOCK_EVENT.transaction,
-    [
-      new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(POSITION_ID))),
-      new ethereum.EventParam('tokenId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(TOKEN_ID))),
-      new ethereum.EventParam('owner', ethereum.Value.fromAddress(Address.fromString(OWNER))),
-      new ethereum.EventParam(
-        'repayToken',
-        ethereum.Value.fromAddress(Address.fromString(USDC_MAINNET_FIXTURE.address)),
-      ),
-      new ethereum.EventParam('liquidatePrice', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1000000))),
-      new ethereum.EventParam('positionValue', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1000))),
-      new ethereum.EventParam('liquidateRepayAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(900))),
-      new ethereum.EventParam('liquidateFeeValue', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(5))),
-      new ethereum.EventParam('surplusAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(surplusAmount))),
-    ],
+    liquidateParams('repayToken', 'liquidateFeeValue', surplusAmount),
     MOCK_EVENT.receipt,
   )
+}
+
+function liquidateEvent(surplusAmount: string): LiquidateEvent {
+  return new LiquidateEvent(
+    MOCK_EVENT.address,
+    MOCK_EVENT.logIndex,
+    MOCK_EVENT.transactionLogIndex,
+    MOCK_EVENT.logType,
+    MOCK_EVENT.block,
+    MOCK_EVENT.transaction,
+    liquidateParams('ulToken', 'discountValue', surplusAmount),
+    MOCK_EVENT.receipt,
+  )
+}
+
+function assertLiquidationStored(): void {
+  const id = TOKEN_ID.toString() + '-' + POSITION_ID.toString()
+  assert.fieldEquals('LiquidatePosition', id, 'surplusAmount', '95')
+  assert.fieldEquals('LiquidatePosition', id, 'liquidateFeeValue', DISCOUNT_VALUE.toString())
+  assert.fieldEquals('LiquidatePosition', id, 'repayToken', USDC_MAINNET_FIXTURE.address)
+  assert.fieldEquals('LiquidatePosition', id, 'owner', OWNER)
+  assert.fieldEquals('LiquidatePosition', id, 'liquidatePrice', LIQUIDATE_PRICE.toString())
+  assert.fieldEquals('LiquidatePosition', id, 'positionValue', POSITION_VALUE.toString())
+  assert.fieldEquals('LiquidatePosition', id, 'repayValue', EXPECTED_REPAY_VALUE.toString())
+  assert.fieldEquals('LiquidatePosition', id, 'liquidator', MOCK_EVENT.transaction.from.toHexString())
+  assert.fieldEquals('LiquidatePosition', id, 'timestamp', MOCK_EVENT.block.timestamp.toString())
+  assert.fieldEquals('Position', TOKEN_ID.toString(), 'isLiquidated', 'true')
+
+  const dayStart = (MOCK_EVENT.block.timestamp.toI32() / 86400) * 86400
+  assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'surplusAmountAccumulate', '95')
+  assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'totalCount', '1')
 }
 
 describe('handleLiquidatePosition', () => {
@@ -62,7 +108,7 @@ describe('handleLiquidatePosition', () => {
     createAndStoreTestToken(WETH_MAINNET_FIXTURE)
     createAndStoreTestPool(USDC_WETH_05_MAINNET_POOL_FIXTURE)
     createMockedFunction(Address.fromString(USDC_MAINNET_FIXTURE.address), 'decimals', 'decimals():(uint32)').returns([
-      ethereum.Value.fromI32(6),
+      ethereum.Value.fromI32(USDC_DECIMALS),
     ])
 
     const position = new Position(TOKEN_ID.toString())
@@ -92,17 +138,13 @@ describe('handleLiquidatePosition', () => {
     dataSourceMock.resetValues()
   })
 
-  test('stores the last event param as surplusAmount (owner refund), summed per day', () => {
-    handleLiquidatePositionHelper(liquidateEvent('95'), TEST_CONFIG)
+  test('legacy LiquidatePosition stores the last event param as surplusAmount (owner refund), summed per day', () => {
+    handleLiquidatePositionHelper(LiquidationFields.fromLiquidatePosition(liquidatePositionEvent('95')), TEST_CONFIG)
+    assertLiquidationStored()
+  })
 
-    const id = TOKEN_ID.toString() + '-' + POSITION_ID.toString()
-    assert.fieldEquals('LiquidatePosition', id, 'surplusAmount', '95')
-    assert.fieldEquals('LiquidatePosition', id, 'liquidateFeeValue', '5')
-    assert.fieldEquals('LiquidatePosition', id, 'owner', OWNER)
-    assert.fieldEquals('Position', TOKEN_ID.toString(), 'isLiquidated', 'true')
-
-    const dayStart = (MOCK_EVENT.block.timestamp.toI32() / 86400) * 86400
-    assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'surplusAmountAccumulate', '95')
-    assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'totalCount', '1')
+  test('Liquidate stores the same entity fields, mapping ulToken and discountValue', () => {
+    handleLiquidatePositionHelper(LiquidationFields.fromLiquidate(liquidateEvent('95')), TEST_CONFIG)
+    assertLiquidationStored()
   })
 })

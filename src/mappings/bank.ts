@@ -1,8 +1,9 @@
-import { BigDecimal, log } from '@graphprotocol/graph-ts'
+import { Address, BigDecimal, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
 import {
   Borrow,
   EnableCollateral,
+  Liquidate as LiquidateEvent,
   LiquidatePosition as LiquidatePositionEvent,
   Repay,
   SetConfigBorrowToken as SetConfigBorrowTokenEvent,
@@ -29,8 +30,13 @@ export function handleConfigBorrowToken(event: SetConfigBorrowTokenEvent): void 
   handleConfigBorrowTokenHelper(event)
 }
 
+// arbitrum-one's Bank emits LiquidatePosition, base-sepolia's emits Liquidate; each network only ever sees one
 export function handleLiquidatePosition(event: LiquidatePositionEvent): void {
-  handleLiquidatePositionHelper(event)
+  handleLiquidatePositionHelper(LiquidationFields.fromLiquidatePosition(event))
+}
+
+export function handleLiquidate(event: LiquidateEvent): void {
+  handleLiquidatePositionHelper(LiquidationFields.fromLiquidate(event))
 }
 
 export function handleSetConfigCollateral(event: SetConfigCollateralCallEvent): void {
@@ -208,13 +214,64 @@ export function handleConfigBorrowTokenHelper(
   borrowAsset.save()
 }
 
+export class LiquidationFields {
+  constructor(
+    public positionId: BigInt,
+    public tokenId: BigInt,
+    public owner: Address,
+    public ulToken: Address,
+    public liquidatePrice: BigInt,
+    public positionValue: BigInt,
+    public liquidateRepayAmount: BigInt,
+    public discountValue: BigInt,
+    public surplusAmount: BigInt,
+    public block: ethereum.Block,
+    public txFrom: Address,
+    public txHash: Bytes,
+  ) {}
+
+  static fromLiquidatePosition(event: LiquidatePositionEvent): LiquidationFields {
+    return new LiquidationFields(
+      event.params.positionId,
+      event.params.tokenId,
+      event.params.owner,
+      event.params.repayToken,
+      event.params.liquidatePrice,
+      event.params.positionValue,
+      event.params.liquidateRepayAmount,
+      event.params.liquidateFeeValue,
+      event.params.surplusAmount,
+      event.block,
+      event.transaction.from,
+      event.transaction.hash,
+    )
+  }
+
+  static fromLiquidate(event: LiquidateEvent): LiquidationFields {
+    return new LiquidationFields(
+      event.params.positionId,
+      event.params.tokenId,
+      event.params.owner,
+      event.params.ulToken,
+      event.params.liquidatePrice,
+      event.params.positionValue,
+      event.params.liquidateRepayAmount,
+      event.params.discountValue,
+      event.params.surplusAmount,
+      event.block,
+      event.transaction.from,
+      event.transaction.hash,
+    )
+  }
+}
+
 export function handleLiquidatePositionHelper(
-  event: LiquidatePositionEvent,
+  liquidation: LiquidationFields,
   subgraphConfig: SubgraphConfig = getSubgraphConfig(),
 ): void {
   // concat tokenId and positionId
-  const tokenId = event.params.tokenId.toString()
-  const positionId = event.params.positionId.toString()
+  const tokenId = liquidation.tokenId.toString()
+  const positionId = liquidation.positionId.toString()
 
   const liquidityPosition = LiquidityPosition.load(tokenId)
   const position = Position.load(tokenId)
@@ -236,24 +293,24 @@ export function handleLiquidatePositionHelper(
   }
 
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
-  const kittycornDayData = updateKittycornDayData(event.block, kittycornPositionManagerAddress)
+  const kittycornDayData = updateKittycornDayData(liquidation.block, kittycornPositionManagerAddress)
 
-  let repayToken = Token.load(event.params.repayToken.toHexString())
+  let repayToken = Token.load(liquidation.ulToken.toHexString())
   if (repayToken === null) {
-    repayToken = new Token(event.params.repayToken.toHexString())
+    repayToken = new Token(liquidation.ulToken.toHexString())
     repayToken.symbol = fetchTokenSymbol(
-      event.params.repayToken,
+      liquidation.ulToken,
       subgraphConfig.tokenOverrides,
       subgraphConfig.nativeTokenDetails,
     )
     repayToken.name = fetchTokenName(
-      event.params.repayToken,
+      liquidation.ulToken,
       subgraphConfig.tokenOverrides,
       subgraphConfig.nativeTokenDetails,
     )
-    repayToken.totalSupply = fetchTokenTotalSupply(event.params.repayToken)
+    repayToken.totalSupply = fetchTokenTotalSupply(liquidation.ulToken)
     const decimals = fetchTokenDecimals(
-      event.params.repayToken,
+      liquidation.ulToken,
       subgraphConfig.tokenOverrides,
       subgraphConfig.nativeTokenDetails,
     )
@@ -265,7 +322,7 @@ export function handleLiquidatePositionHelper(
     }
 
     repayToken.decimals = decimals
-    repayToken.address = event.params.repayToken.toHexString()
+    repayToken.address = liquidation.ulToken.toHexString()
     repayToken.derivedETH = ZERO_BD
     repayToken.volume = ZERO_BD
     repayToken.volumeUSD = ZERO_BD
@@ -292,7 +349,7 @@ export function handleLiquidatePositionHelper(
   const id = tokenId + '-' + positionId
 
   const decimalsToken = fetchTokenDecimals(
-    event.params.repayToken,
+    liquidation.ulToken,
     subgraphConfig.tokenOverrides,
     subgraphConfig.nativeTokenDetails,
   )
@@ -303,25 +360,25 @@ export function handleLiquidatePositionHelper(
   }
 
   // calculating repayValue with bigdecimal
-  const repayValue = event.params.liquidateRepayAmount
+  const repayValue = liquidation.liquidateRepayAmount
     .toBigDecimal()
-    .times(event.params.liquidatePrice.toBigDecimal())
+    .times(liquidation.liquidatePrice.toBigDecimal())
     .div(exponentToBigDecimal(decimalsToken))
 
   const liqPosition = new LiquidatePosition(id)
-  liqPosition.tokenId = event.params.tokenId
-  liqPosition.positionId = event.params.positionId
-  liqPosition.owner = event.params.owner.toHexString()
-  liqPosition.liquidator = event.transaction.from.toHexString()
+  liqPosition.tokenId = liquidation.tokenId
+  liqPosition.positionId = liquidation.positionId
+  liqPosition.owner = liquidation.owner.toHexString()
+  liqPosition.liquidator = liquidation.txFrom.toHexString()
   liqPosition.repayToken = repayToken.id
-  liqPosition.liquidatePrice = event.params.liquidatePrice
-  liqPosition.positionValue = event.params.positionValue
+  liqPosition.liquidatePrice = liquidation.liquidatePrice
+  liqPosition.positionValue = liquidation.positionValue
   liqPosition.repayValue = repayValue
-  liqPosition.liquidateFeeValue = event.params.liquidateFeeValue
+  liqPosition.liquidateFeeValue = liquidation.discountValue
   // underlying surplus returned to the owner, not a protocol fee (see schema.graphql LiquidatePosition.surplusAmount)
-  liqPosition.surplusAmount = event.params.surplusAmount
-  liqPosition.txHash = event.transaction.hash.toHexString()
-  liqPosition.timestamp = event.block.timestamp
+  liqPosition.surplusAmount = liquidation.surplusAmount
+  liqPosition.txHash = liquidation.txHash.toHexString()
+  liqPosition.timestamp = liquidation.block.timestamp
   liqPosition.token0 = token0.id
   liqPosition.token1 = token1.id
   liqPosition.feeTier = pool.feeTier
@@ -335,13 +392,13 @@ export function handleLiquidatePositionHelper(
   liqPosition.position = position.id
 
   position.isLiquidated = true
-  position.liquidatedOwner = event.params.owner.toHexString()
+  position.liquidatedOwner = liquidation.owner.toHexString()
 
   kittycornDayData.liquidateFeesUSD = kittycornDayData.liquidateFeesUSD.plus(
-    BigDecimal.fromString(event.params.liquidateFeeValue.toString()),
+    BigDecimal.fromString(liquidation.discountValue.toString()),
   )
 
-  const timestamp = event.block.timestamp.toI32()
+  const timestamp = liquidation.block.timestamp.toI32()
 
   const dayID = timestamp / 86400 // rounded
   const dayStartTimestamp = dayID * 86400
