@@ -8,6 +8,7 @@ import {
   Repay,
   SetConfigBorrowToken as SetConfigBorrowTokenEvent,
   SetConfigCollateral as SetConfigCollateralCallEvent,
+  SettleBadDebt,
 } from '../types/KittycornBank/KittycornBank'
 import {
   BorrowAsset,
@@ -30,7 +31,6 @@ export function handleConfigBorrowToken(event: SetConfigBorrowTokenEvent): void 
   handleConfigBorrowTokenHelper(event)
 }
 
-// arbitrum-one's Bank emits LiquidatePosition, base-sepolia's emits Liquidate; each network only ever sees one
 export function handleLiquidatePosition(event: LiquidatePositionEvent): void {
   handleLiquidatePositionHelper(LiquidationFields.fromLiquidatePosition(event))
 }
@@ -56,17 +56,10 @@ export function handleRepay(event: Repay): void {
   const subgraphConfig: SubgraphConfig = getSubgraphConfig()
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
   const assetId = event.params.ulToken.toHexString()
-  const positionId = event.params.positionId.toString()
   const repayFee = BigDecimal.fromString(event.params.repayFee.toString())
-  const repayAmount = event.params.repayAmount
   const bundle = Bundle.load('1')
   const token = Token.load(assetId)
-  const borrowAsset = BorrowAsset.load(assetId)
   if (token !== null && bundle !== null) {
-    if (borrowAsset !== null) {
-      borrowAsset.totalBorrowAmount = borrowAsset.totalBorrowAmount.minus(repayAmount)
-      borrowAsset.save()
-    }
     const kittycornDayData = updateKittycornDayData(event.block, kittycornPositionManagerAddress)
     const amountETH = repayFee.times(token.derivedETH)
     const amountUSD = amountETH.times(bundle.ethPriceUSD)
@@ -74,11 +67,24 @@ export function handleRepay(event: Repay): void {
     kittycornDayData.save()
   }
 
+  reduceBorrow(assetId, event.params.positionId.toString(), event.params.repayAmount)
+}
+
+export function handleSettleBadDebt(event: SettleBadDebt): void {
+  reduceBorrow(event.params.ulToken.toHexString(), event.params.positionId.toString(), event.params.principal)
+}
+
+function reduceBorrow(assetId: string, positionId: string, amount: BigInt): void {
+  const borrowAsset = BorrowAsset.load(assetId)
+  if (borrowAsset !== null) {
+    borrowAsset.totalBorrowAmount = borrowAsset.totalBorrowAmount.minus(amount)
+    borrowAsset.save()
+  }
+
   // Update borrow amount for the liquidity position
   const liquidityPosition = LiquidityPosition.load(positionId)
   if (liquidityPosition !== null) {
-    const newBorrowAmount = liquidityPosition.borrowAmount.minus(repayAmount)
-    // Clamp to zero to handle cases where repayAmount includes interest
+    const newBorrowAmount = liquidityPosition.borrowAmount.minus(amount)
     liquidityPosition.borrowAmount = newBorrowAmount.gt(ZERO_BI) ? newBorrowAmount : ZERO_BI
     liquidityPosition.save()
   }

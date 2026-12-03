@@ -7,6 +7,7 @@ import {
   handleLiquidatePosition,
   handleRepay,
   handleSetConfigCollateral,
+  handleSettleBadDebt,
 } from './bank'
 import { handleKittycornDailySnapshot } from './dailySnapshot'
 import { handleModifyLiquidity } from './modifyLiquidity'
@@ -28,6 +29,7 @@ export {
   handleModifyLiquidity,
   handleRepay,
   handleSetConfigCollateral,
+  handleSettleBadDebt,
   handleSubscription,
   handleSwap,
   handleTransfer,

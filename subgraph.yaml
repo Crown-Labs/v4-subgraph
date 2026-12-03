@@ -114,5 +114,7 @@ dataSources:
           handler: handleDisableCollateral
         - event: Repay(indexed uint256,indexed address,uint256,uint256)
           handler: handleRepay
+        - event: SettleBadDebt(indexed uint256,indexed address,uint256,uint256,uint256,uint256)
+          handler: handleSettleBadDebt
         - event: Borrow(indexed uint256,indexed address,uint256)
           handler: handleBorrow
