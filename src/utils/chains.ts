@@ -69,24 +69,12 @@ export class SubgraphConfig {
 
   // address of the kittycorn migrator contract
   kittycornMigratorAddress: string
-
-  // Kittycorn router / Universal Router wrapper / market contracts. Used only by the Earn exclusion list
-  // (src/utils/earn.ts): these contracts hold tTokens transiently and are not Earn users. '' = not deployed.
-  kittycornRouterAddress: string
-  universalRouterAddress: string
-  kittycornMarketAddress: string
-
-  // Other contracts that are never Earn users (e.g. Kittycorn strategy vaults). Used only by the Earn exclusion list
-  // (src/utils/earn.ts); lowercase addresses, empty for networks without such contracts.
-  earnExcludedExtraAddresses: string[]
 }
 
 // base-sepolia KittycornBank: the TransparentUpgradeableProxy (kittycorn-contracts #75), created at block 63766069.
 // Change it together with networks.json["base-sepolia"].KittycornBank (address + startBlock = proxy creation block),
-// which is the only other place it appears; `node scripts/verify-earn.mjs --config-only` checks that they match.
+// which is the only other place it appears.
 // History of the previous (pre-proxy) Bank 0xcc331ec1d6cf4542f9eb988b49249cfa163081dc is intentionally not indexed.
-// Earn handlers do not read this constant: the Tokenize template receives the Bank address from the data source
-// that created it, so Earn always follows the manifest.
 export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x421cb4490c79727ec961c8fd214a98474425bdde'
 
 export function getSubgraphConfig(): SubgraphConfig {
@@ -157,11 +145,6 @@ export function getSubgraphConfig(): SubgraphConfig {
       kittycornBankAddress: '0xf0e778f51865b9c3bcbfe2b59ad19a12d6d1a0fc',
       kittycornPositionManagerAddress: '0x0989f4a52cc70099392b38e3d405e4f515d12630',
       kittycornMigratorAddress: '0xc78c603644b59ccbc869fa36b72ade24c9e04c40',
-      // Earn is not indexed on arbitrum-one (only base-sepolia is in scope); unknown, left empty
-      kittycornRouterAddress: '',
-      universalRouterAddress: '',
-      kittycornMarketAddress: '',
-      earnExcludedExtraAddresses: [],
     }
   } else if (selectedNetwork == BASE_SEPOLIA_NETWORK_NAME) {
     return {
@@ -207,17 +190,6 @@ export function getSubgraphConfig(): SubgraphConfig {
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
       kittycornPositionManagerAddress: '0xd74e9c7d8299a54173db52e9e5d976050196a625',
       kittycornMigratorAddress: '0x59287241a99b9020edc83788011384cf524697c3',
-      kittycornRouterAddress: '0xed7be201640f0a06defe6f13e6da1905137cc9e1',
-      // Kittycorn Universal Router wrapper, the swap router the interface uses on base-sepolia
-      universalRouterAddress: '0x8a227466891feec628d6a9168806377464683656',
-      // KittycornMarket is not deployed yet (kittycorn-contracts #72 is still open)
-      kittycornMarketAddress: '',
-      // Kittycorn strategy vaults: protocol contracts, never Earn users
-      earnExcludedExtraAddresses: [
-        '0x2757067620365066ddf03294db1c7fce00a961f6', // kcETHHEDGE
-        '0xbc4d353322b97c43a931906c051ca4aabf221309', // kcETHLONG
-        '0x85d7ba35f2c1b7be182294193c65152bd366964f', // kcETHHOLD
-      ],
     }
   } else {
     throw new Error('Unsupported Network')
