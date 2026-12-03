@@ -4,7 +4,6 @@ import { assert, beforeEach, clearStore, describe, test } from 'matchstick-as'
 import { handleInitializeHelper } from '../../src/mappings/poolManager'
 import { Initialize } from '../../src/types/PoolManager/PoolManager'
 import { Bundle, Pool } from '../../src/types/schema'
-import { SubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO } from '../../src/utils/constants'
 import { safeDiv } from '../../src/utils/index'
 import { findNativePerToken, getNativePriceInUSD, sqrtPriceX96ToTokenPrices } from '../../src/utils/pricing'
@@ -16,6 +15,7 @@ import {
   NATIVE_TOKEN_FIXTURE,
   TEST_CONFIG,
   TEST_ETH_PRICE_USD,
+  testConfig,
   USDC_MAINNET_FIXTURE,
   USDC_WETH_05_MAINNET_POOL_FIXTURE,
   USDC_WETH_POOL_ID,
@@ -127,26 +127,9 @@ describe('handleInitialize', () => {
 })
 
 function nativePriceWith(stablecoinWrappedNativePoolId: string, stablecoinIsToken0: boolean): BigDecimal {
-  const config: SubgraphConfig = {
-    poolManagerAddress: TEST_CONFIG.poolManagerAddress,
-    stablecoinWrappedNativePoolId,
-    stablecoinIsToken0,
-    wrappedNativeAddress: TEST_CONFIG.wrappedNativeAddress,
-    minimumNativeLocked: TEST_CONFIG.minimumNativeLocked,
-    stablecoinAddresses: TEST_CONFIG.stablecoinAddresses,
-    whitelistTokens: TEST_CONFIG.whitelistTokens,
-    tokenOverrides: TEST_CONFIG.tokenOverrides,
-    poolsToSkip: TEST_CONFIG.poolsToSkip,
-    restrictPoolsToKnownTokens: TEST_CONFIG.restrictPoolsToKnownTokens,
-    allowedPoolIds: TEST_CONFIG.allowedPoolIds,
-    poolMappings: TEST_CONFIG.poolMappings,
-    nativeTokenDetails: TEST_CONFIG.nativeTokenDetails,
-    tokenizes: TEST_CONFIG.tokenizes,
-    tokenizeRateFromVault: TEST_CONFIG.tokenizeRateFromVault,
-    kittycornBankAddress: TEST_CONFIG.kittycornBankAddress,
-    kittycornPositionManagerAddress: TEST_CONFIG.kittycornPositionManagerAddress,
-    kittycornMigratorAddress: TEST_CONFIG.kittycornMigratorAddress,
-  }
+  const config = testConfig()
+  config.stablecoinWrappedNativePoolId = stablecoinWrappedNativePoolId
+  config.stablecoinIsToken0 = stablecoinIsToken0
   return getNativePriceInUSD(config)
 }
 

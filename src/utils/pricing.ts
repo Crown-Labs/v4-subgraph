@@ -160,6 +160,11 @@ export function calculateAmountUSD(
 // is linear apart from that rounding.
 const RATE_PROBE_EXTRA_DECIMALS: u8 = 12
 
+/** The share amount asked of convertToAssets to read a tToken's rate: 10^(decimals + 12). */
+export function tokenizeRateProbe(decimals: i32): BigInt {
+  return BigInt.fromI32(10).pow((decimals as u8) + RATE_PROBE_EXTRA_DECIMALS)
+}
+
 /**
  * What one tokenize share is worth in its underlying, read from the vault because Aave yield accrues without
  * any Tokenize event. 1 when the vault call reverts.
@@ -168,7 +173,7 @@ export function getTokenizeRate(token: Token, tokenizeRateFromVault: boolean): B
   if (!tokenizeRateFromVault) {
     return ONE_BD
   }
-  const probe = BigInt.fromI32(10).pow((token.decimals.toI32() as u8) + RATE_PROBE_EXTRA_DECIMALS)
+  const probe = tokenizeRateProbe(token.decimals.toI32())
   const assets = Tokenize.bind(Address.fromString(token.id)).try_convertToAssets(probe)
   if (assets.reverted) {
     log.warning('convertToAssets reverted for tokenize {}, using rate 1', [token.id])

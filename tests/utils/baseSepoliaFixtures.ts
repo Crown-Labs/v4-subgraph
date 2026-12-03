@@ -9,6 +9,7 @@ import { SetConfigCollateral } from '../../src/types/KittycornBank/KittycornBank
 import { Initialize, ModifyLiquidity, Swap } from '../../src/types/PoolManager/PoolManager'
 import { getSubgraphConfig, SubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO } from '../../src/utils/constants'
+import { tokenizeRateProbe } from '../../src/utils/pricing'
 import { createAndStoreTestToken, MOCK_EVENT } from '../handlers/constants'
 
 // Shared fixtures for handler-level tests that run against the real base-sepolia config in src/utils/chains.ts.
@@ -36,6 +37,8 @@ export const REFERENCE_POOL_SWAP_AMOUNT0 = '-17'
 export const REFERENCE_POOL_SWAP_AMOUNT1 = '10000000000'
 
 export const TOKENIZED_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000aa'
+// A public pool between two tokens the config knows nothing about (no ERC20 mocks on purpose:
+// an eth_call for them would make matchstick fail, which proves the allowlist runs first)
 export const UNKNOWN_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000bb'
 export const NATIVE_USDC_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000cc'
 export const UNKNOWN_TOKEN_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -55,18 +58,12 @@ export function mockErc20(address: string, symbol: string, decimals: i32): void 
   ])
 }
 
-const RATE_PROBE_EXTRA_DECIMALS: u8 = 12
-
-function rateProbe(decimals: i32): BigInt {
-  return BigInt.fromI32(10).pow((decimals as u8) + RATE_PROBE_EXTRA_DECIMALS)
-}
-
 function mockConvertToAssets(address: string, decimals: i32): MockedFunction {
   return createMockedFunction(
     Address.fromString(address),
     'convertToAssets',
     'convertToAssets(uint256):(uint256)',
-  ).withArgs([ethereum.Value.fromUnsignedBigInt(rateProbe(decimals))])
+  ).withArgs([ethereum.Value.fromUnsignedBigInt(tokenizeRateProbe(decimals))])
 }
 
 export function mockTokenizeRateProbe(address: string, decimals: i32, assetsPerProbe: string): void {
@@ -74,7 +71,9 @@ export function mockTokenizeRateProbe(address: string, decimals: i32, assetsPerP
 }
 
 export function mockTokenizeRate(address: string, decimals: i32, assetsPerShare: string): void {
-  const assetsPerProbe = BigInt.fromString(assetsPerShare).times(BigInt.fromI32(10).pow(RATE_PROBE_EXTRA_DECIMALS))
+  const assetsPerProbe = BigInt.fromString(assetsPerShare)
+    .times(tokenizeRateProbe(decimals))
+    .div(BigInt.fromI32(10).pow(decimals as u8))
   mockTokenizeRateProbe(address, decimals, assetsPerProbe.toString())
 }
 
@@ -102,6 +101,8 @@ export function initializePool(
   sqrtPriceX96: string,
   tick: i32,
   config: SubgraphConfig = getSubgraphConfig(),
+  fee: i32 = 3000,
+  tickSpacing: i32 = 60,
 ): void {
   const event = new Initialize(
     MOCK_EVENT.address,
@@ -114,8 +115,8 @@ export function initializePool(
       new ethereum.EventParam('id', ethereum.Value.fromFixedBytes(Bytes.fromHexString(poolId) as Bytes)),
       new ethereum.EventParam('currency0', ethereum.Value.fromAddress(Address.fromString(currency0))),
       new ethereum.EventParam('currency1', ethereum.Value.fromAddress(Address.fromString(currency1))),
-      new ethereum.EventParam('fee', ethereum.Value.fromI32(3000)),
-      new ethereum.EventParam('tickSpacing', ethereum.Value.fromI32(60)),
+      new ethereum.EventParam('fee', ethereum.Value.fromI32(fee)),
+      new ethereum.EventParam('tickSpacing', ethereum.Value.fromI32(tickSpacing)),
       new ethereum.EventParam('hooks', ethereum.Value.fromAddress(Address.fromString(ADDRESS_ZERO))),
       new ethereum.EventParam('sqrtPriceX96', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(sqrtPriceX96))),
       new ethereum.EventParam('tick', ethereum.Value.fromI32(tick)),
@@ -133,6 +134,8 @@ export function initializeReferencePool(config: SubgraphConfig = getSubgraphConf
     REFERENCE_POOL_SQRT_PRICE_X96,
     REFERENCE_POOL_TICK,
     config,
+    500,
+    10,
   )
 }
 
@@ -261,5 +264,12 @@ export function assertClose(actual: BigDecimal, expected: BigDecimal, message: s
   assert.assertTrue(
     diff.lt(BigDecimal.fromString('0.000000000000000001')),
     message + ': expected ' + expected.toString() + ', got ' + actual.toString(),
+  )
+}
+
+export function assertBetween(value: BigDecimal, low: string, high: string, label: string): void {
+  assert.assertTrue(
+    value.gt(BigDecimal.fromString(low)) && value.lt(BigDecimal.fromString(high)),
+    label + ' should be in (' + low + ', ' + high + '), got ' + value.toString(),
   )
 }

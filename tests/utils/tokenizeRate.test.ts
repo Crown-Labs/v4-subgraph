@@ -7,6 +7,7 @@ import { ONE_BD } from '../../src/utils/constants'
 import { safeDiv } from '../../src/utils/index'
 import {
   AAVE_USDC_ADDRESS,
+  assertBetween,
   assertClose,
   BASE_SEPOLIA_NETWORK,
   initializePool,
@@ -29,13 +30,6 @@ import {
 
 const TUSDC_ASSETS_PER_SHARE = '1020000'
 const TWETH_ASSETS_PER_SHARE = '1010000000000000000'
-
-function assertBetween(value: BigDecimal, low: string, high: string, label: string): void {
-  assert.assertTrue(
-    value.gt(BigDecimal.fromString(low)) && value.lt(BigDecimal.fromString(high)),
-    label + ' should be in (' + low + ', ' + high + '), got ' + value.toString(),
-  )
-}
 
 function mockYieldingVaults(): void {
   mockTokenizeRate(TUSDC_ADDRESS, 6, TUSDC_ASSETS_PER_SHARE)
