@@ -34,6 +34,6 @@
   jq '.abi' out/Tokenize.sol/Tokenize.json > abis/Tokenize.json
   ```
 
-- arbitrum-one runs an older Tokenize that has no `convertToAssets` (the call reverts), so `SubgraphConfig.tokenizeRateFromVault` is false there and the subgraph never calls it.
+- arbitrum-one runs an older Tokenize without `convertToAssets`; see the `tokenizeRateFromVault` comment in `src/utils/chains.ts`.
 
 Rebuild the file whenever the Bank source changes, then rerun `yarn codegen` so renamed params fail to compile instead of decoding silently.

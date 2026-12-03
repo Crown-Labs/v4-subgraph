@@ -63,7 +63,18 @@ The Bank address lives in two files because the manifest and the mappings are bu
 - `networks.json` → `base-sepolia.KittycornBank` (`address` = the **proxy**, `startBlock` = proxy creation block)
 - `src/utils/chains.ts` → `BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS`
 
-Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBlock 66806777); history of the previous Banks is intentionally not indexed. When the Bank is redeployed, also update the base-sepolia PositionManager / Migrator, the pool id and token order in `stablecoinWrappedNativePoolId` / `stablecoinIsToken0`, and `whitelistTokens` / `tokenizes` in `chains.ts`, and `PositionManager` in `networks.json`. Refresh `abis/KittycornBank.json` as described in `abis/PROVENANCE.md`. `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. It also subscribes to `SettleBadDebt`, which only the new Bank emits. Check the result with `node scripts/verify-base-sepolia-config.mjs` (read-only; `--config-only` skips the Blockscout lookup).
+Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBlock 66806777); history of the previous Banks is intentionally not indexed.
+
+When the Bank is redeployed, update each of these. `node scripts/verify-base-sepolia-config.mjs` checks the ones marked (checked); The script is read-only. `--config-only` skips the Blockscout lookup, which the ones marked (live) need.
+
+- `networks.json` `KittycornBank` and `src/utils/chains.ts` `BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS` agree (checked), and the `KittycornBank` `startBlock` is the proxy creation block (checked, live).
+- `networks.json` `PositionManager` matches `kittycornPositionManagerAddress` in `chains.ts` (checked), and its `startBlock` is the creation block (checked, live).
+- The base-sepolia Migrator in `chains.ts` (not checked).
+- The pool id in `stablecoinWrappedNativePoolId` and the token order in `stablecoinIsToken0` in `chains.ts` (checked; the pool id must also be a `SetConfigCollateral` pool, checked, live).
+- `tokenizes` in `chains.ts` (checked against the `SetConfigTokenize` events, live).
+- `whitelistTokens` in `chains.ts` (checked only that every tToken in `tokenizes` is listed).
+- `abis/KittycornBank.json`, refreshed as described in `abis/PROVENANCE.md` (not checked).
+- `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. It also subscribes to `SettleBadDebt`, which only the new Bank emits (not checked).
 
 ### Key Mappings
 
