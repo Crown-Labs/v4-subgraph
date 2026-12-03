@@ -269,8 +269,3 @@ export function getTokenizeUnderlyingAddress(tokenizeAddress: string, tokenizeCo
   }
   return null
 }
-
-export function getTokenizeRefToken(tokenizeAddress: string, tokenizeConfig: Array<string[]>): Token | null {
-  const underlyingAddress = getTokenizeUnderlyingAddress(tokenizeAddress, tokenizeConfig)
-  return underlyingAddress === null ? null : Token.load(underlyingAddress)
-}
