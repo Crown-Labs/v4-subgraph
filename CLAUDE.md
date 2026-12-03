@@ -76,7 +76,7 @@ Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBloc
 1. Events from contracts trigger mapping handlers
 2. Handlers create/update entities defined in `schema.graphql`
 3. Price calculations use wrapped native token pools (e.g., WETH/USDC)
-4. Tokenized assets (tTokens) are mapped to their underlying assets for pricing
+4. Tokenized assets (tTokens) are priced at their underlying times the vault share rate, `convertToAssets(1 share)` read by `eth_call` (`getTokenizeRate` in `src/utils/pricing.ts`). The tUSDC/tWETH reference pool's price is corrected by both rates before it becomes `ethPriceUSD`. `tokenizeRateFromVault` is false on arbitrum-one, whose older tTokens are not ERC-4626, so they stay 1:1 with no call
 
 ### Supported Networks
 

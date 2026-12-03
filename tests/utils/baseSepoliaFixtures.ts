@@ -1,5 +1,5 @@
 import { Address, BigDecimal, BigInt, Bytes, ethereum } from '@graphprotocol/graph-ts'
-import { assert, createMockedFunction } from 'matchstick-as'
+import { assert, createMockedFunction, MockedFunction } from 'matchstick-as'
 
 import { handleSetConfigCollateralHelper } from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
@@ -7,6 +7,7 @@ import { handleInitializeHelper } from '../../src/mappings/poolManager'
 import { handleSwapHelper } from '../../src/mappings/swap'
 import { SetConfigCollateral } from '../../src/types/KittycornBank/KittycornBank'
 import { Initialize, ModifyLiquidity, Swap } from '../../src/types/PoolManager/PoolManager'
+import { getSubgraphConfig, SubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO } from '../../src/utils/constants'
 import { createAndStoreTestToken, MOCK_EVENT } from '../handlers/constants'
 
@@ -54,11 +55,44 @@ export function mockErc20(address: string, symbol: string, decimals: i32): void 
   ])
 }
 
-export function mockBaseSepoliaTokens(): void {
+const RATE_PROBE_EXTRA_DECIMALS: u8 = 12
+
+function rateProbe(decimals: i32): BigInt {
+  return BigInt.fromI32(10).pow((decimals as u8) + RATE_PROBE_EXTRA_DECIMALS)
+}
+
+function mockConvertToAssets(address: string, decimals: i32): MockedFunction {
+  return createMockedFunction(
+    Address.fromString(address),
+    'convertToAssets',
+    'convertToAssets(uint256):(uint256)',
+  ).withArgs([ethereum.Value.fromUnsignedBigInt(rateProbe(decimals))])
+}
+
+export function mockTokenizeRateProbe(address: string, decimals: i32, assetsPerProbe: string): void {
+  mockConvertToAssets(address, decimals).returns([ethereum.Value.fromUnsignedBigInt(BigInt.fromString(assetsPerProbe))])
+}
+
+export function mockTokenizeRate(address: string, decimals: i32, assetsPerShare: string): void {
+  const assetsPerProbe = BigInt.fromString(assetsPerShare).times(BigInt.fromI32(10).pow(RATE_PROBE_EXTRA_DECIMALS))
+  mockTokenizeRateProbe(address, decimals, assetsPerProbe.toString())
+}
+
+export function mockTokenizeRateReverts(address: string, decimals: i32): void {
+  mockConvertToAssets(address, decimals).reverts()
+}
+
+export function mockBaseSepoliaErc20s(): void {
   mockErc20(USDC_ADDRESS, 'USDC', 6)
   mockErc20(WETH_ADDRESS, 'WETH', 18)
   mockErc20(TUSDC_ADDRESS, 'tUSDC', 6)
   mockErc20(TWETH_ADDRESS, 'tWETH', 18)
+}
+
+export function mockBaseSepoliaTokens(): void {
+  mockBaseSepoliaErc20s()
+  mockTokenizeRate(TUSDC_ADDRESS, 6, '1000000')
+  mockTokenizeRate(TWETH_ADDRESS, 18, '1000000000000000000')
 }
 
 export function initializePool(
@@ -67,6 +101,7 @@ export function initializePool(
   currency1: string,
   sqrtPriceX96: string,
   tick: i32,
+  config: SubgraphConfig = getSubgraphConfig(),
 ): void {
   const event = new Initialize(
     MOCK_EVENT.address,
@@ -87,26 +122,38 @@ export function initializePool(
     ],
     MOCK_EVENT.receipt,
   )
-  handleInitializeHelper(event)
+  handleInitializeHelper(event, config)
 }
 
-export function initializeReferencePool(): void {
-  initializePool(REFERENCE_POOL_ID, TUSDC_ADDRESS, TWETH_ADDRESS, REFERENCE_POOL_SQRT_PRICE_X96, REFERENCE_POOL_TICK)
+export function initializeReferencePool(config: SubgraphConfig = getSubgraphConfig()): void {
+  initializePool(
+    REFERENCE_POOL_ID,
+    TUSDC_ADDRESS,
+    TWETH_ADDRESS,
+    REFERENCE_POOL_SQRT_PRICE_X96,
+    REFERENCE_POOL_TICK,
+    config,
+  )
 }
 
 /** Swap on the reference pool that moves ethPriceUSD to 1700. */
-export function swapReferencePool(): void {
+export function swapReferencePool(config: SubgraphConfig = getSubgraphConfig()): void {
   swap(
     REFERENCE_POOL_ID,
     REFERENCE_POOL_SQRT_PRICE_X96_MOVED,
     REFERENCE_POOL_TICK_MOVED,
     REFERENCE_POOL_SWAP_AMOUNT0,
     REFERENCE_POOL_SWAP_AMOUNT1,
+    config,
   )
 }
 
 /** ModifyLiquidity of +1e12 liquidity on ticks [-600, 600] by `sender` (defaults to an address that is not the Kittycorn PM). */
-export function modifyLiquidity(poolId: string, sender: string = SOME_SENDER): void {
+export function modifyLiquidity(
+  poolId: string,
+  sender: string = SOME_SENDER,
+  config: SubgraphConfig = getSubgraphConfig(),
+): void {
   const event = new ModifyLiquidity(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
@@ -129,7 +176,7 @@ export function modifyLiquidity(poolId: string, sender: string = SOME_SENDER): v
     ],
     MOCK_EVENT.receipt,
   )
-  handleModifyLiquidityHelper(event)
+  handleModifyLiquidityHelper(event, config)
 }
 
 /** Swap that moves the pool to `sqrtPriceX96` / `tick`; by default 1 unit of token0 (6 decimals) in, 0.0005 of token1 (18 decimals) out. */
@@ -139,6 +186,7 @@ export function swap(
   tick: i32,
   amount0: string = '-1000000',
   amount1: string = '500000000000000',
+  config: SubgraphConfig = getSubgraphConfig(),
 ): void {
   const event = new Swap(
     MOCK_EVENT.address,
@@ -159,7 +207,7 @@ export function swap(
     ],
     MOCK_EVENT.receipt,
   )
-  handleSwapHelper(event)
+  handleSwapHelper(event, config)
 }
 
 export function setConfigCollateral(poolId: string): void {

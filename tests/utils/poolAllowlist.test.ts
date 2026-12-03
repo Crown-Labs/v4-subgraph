@@ -36,6 +36,7 @@ function restrictedConfig(): SubgraphConfig {
       [TWETH, WETH],
       [TUSDC, USDC],
     ],
+    tokenizeRateFromVault: false,
     kittycornBankAddress: TEST_CONFIG.kittycornBankAddress,
     kittycornPositionManagerAddress: TEST_CONFIG.kittycornPositionManagerAddress,
     kittycornMigratorAddress: TEST_CONFIG.kittycornMigratorAddress,

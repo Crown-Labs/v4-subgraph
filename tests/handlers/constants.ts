@@ -43,6 +43,7 @@ export const TEST_CONFIG: SubgraphConfig = {
     decimals: BigInt.fromI32(18),
   },
   tokenizes: [],
+  tokenizeRateFromVault: false,
   kittycornBankAddress: KITTYCORN_BANK_ADDRESS,
   kittycornPositionManagerAddress: KITTYCORN_POSITION_MANAGER_ADDRESS,
   kittycornMigratorAddress: KITTYCORN_MIGRATOR_ADDRESS,

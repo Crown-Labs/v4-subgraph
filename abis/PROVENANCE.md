@@ -23,4 +23,17 @@
   - Once `SetLiquidationProtocolFee` is set on a pool, `Liquidate.liquidateRepayAmount` includes the protocol fee and `surplusAmount` is net of it. The fee itself (`PayLiquidationProtocolFee`) and credited surpluses (`CreditSurplus`) are not indexed. No `SetLiquidationProtocolFee` has been emitted on the 2026-12-03 Bank, so the fee is 0 today.
   - other renamed or added events the manifest does not subscribe to are not handled.
 
+## Tokenize.json
+
+- Source: `Crown-Labs/kittycorn-contracts` at `83888e7`, the same revision and build as `KittycornBank.json` above (Foundry `forge 1.6.0-nightly` `1962f8b`, solc `0.8.26+commit.8a97fa7a`, `test/` and `script/` removed).
+- The file is the unmodified `Tokenize` ABI (74 entries). The subgraph uses it only for the `convertToAssets` view, to price a tToken share at the underlying times the vault rate. The earlier `abis/Tokenize.json` was removed with the Earn indexing, and no Tokenize events are indexed.
+- Command, in a throwaway clone of kittycorn-contracts at `83888e7`:
+
+  ```bash
+  forge build src/tokenize/Tokenize.sol
+  jq '.abi' out/Tokenize.sol/Tokenize.json > abis/Tokenize.json
+  ```
+
+- arbitrum-one runs an older Tokenize that has no `convertToAssets` (the call reverts), so `SubgraphConfig.tokenizeRateFromVault` is false there and the subgraph never calls it.
+
 Rebuild the file whenever the Bank source changes, then rerun `yarn codegen` so renamed params fail to compile instead of decoding silently.
