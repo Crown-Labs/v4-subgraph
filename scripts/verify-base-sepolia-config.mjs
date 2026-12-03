@@ -58,11 +58,24 @@ const wrappedNative = capture(
   /wrappedNativeAddress:\s*'(0x[0-9a-fA-F]{40})'/,
   'wrappedNativeAddress',
 ).toLowerCase()
-const stablecoins = capture(block, /stablecoinAddresses:\s*\[([^\]]*)\]/, 'stablecoinAddresses').toLowerCase()
-const tokenizePairs = [...block.matchAll(/\[\s*'(0x[0-9a-fA-F]{40})',\s*'(0x[0-9a-fA-F]{40})'\s*\]/g)].map(m => [
-  m[1].toLowerCase(),
-  m[2].toLowerCase(),
-])
+// Text between the `[` after `key:` and its matching `]`, without `//` comments.
+const captureList = (source, key) => {
+  const open = source.search(new RegExp(`${key}:\\s*\\[`))
+  if (open < 0) throw new Error(`${key} not found in src/utils/chains.ts`)
+  const from = source.indexOf('[', open)
+  let depth = 0
+  for (let i = from; i < source.length; i++) {
+    if (source[i] === '[') depth++
+    if (source[i] === ']' && --depth === 0) return source.slice(from + 1, i).replace(/\/\/.*$/gm, '')
+  }
+  throw new Error(`${key} is not closed in src/utils/chains.ts`)
+}
+const addressesIn = text => [...text.matchAll(/0x[0-9a-fA-F]{40}/g)].map(m => m[0].toLowerCase())
+const stablecoins = addressesIn(captureList(block, 'stablecoinAddresses'))
+const whitelistTokens = addressesIn(captureList(block, 'whitelistTokens'))
+const tokenizePairs = [
+  ...captureList(block, 'tokenizes').matchAll(/\[\s*'(0x[0-9a-fA-F]{40})',\s*'(0x[0-9a-fA-F]{40})'\s*\]/g),
+].map(m => [m[1].toLowerCase(), m[2].toLowerCase()])
 const tokenizes = tokenizePairs.map(pair => pair.join('/'))
 
 const bankManifest = networks.KittycornBank.address.toLowerCase()
@@ -92,13 +105,18 @@ const candidates = tokenizePairs
 const match = candidates.find(candidate => candidate.poolId === poolId)
 check(
   match !== undefined,
-  `stablecoinWrappedNativePoolId ${poolId} is one of ${candidates.map(c => c.poolId).join(', ')}`,
+  `stablecoinWrappedNativePoolId ${poolId} is one of ${candidates
+    .map(c => `${c.poolId} (fee ${KITTYCORN_POOL_FEE}, tickSpacing ${KITTYCORN_TICK_SPACING})`)
+    .join(', ')}`,
 )
 if (match)
   check(
     match.isToken0 === stablecoinIsToken0,
     `stablecoinIsToken0 is ${stablecoinIsToken0}, pool order says ${match.isToken0}`,
   )
+
+for (const [tToken] of tokenizePairs)
+  check(whitelistTokens.includes(tToken), `tokenizes tToken ${tToken} is in whitelistTokens`)
 
 if (!configOnly) {
   for (const name of ['KittycornBank', 'PositionManager']) {
