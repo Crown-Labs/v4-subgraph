@@ -38,8 +38,7 @@ export class SubgraphConfig {
 
   tokenizes: Array<string[]>
 
-  // true when the tTokens are ERC-4626 vaults (kittycorn-contracts #80), so one share is worth convertToAssets(1 share)
-  // of its underlying. false on arbitrum-one, whose older Tokenize has no convertToAssets (the call reverts).
+  // false where the deployed Tokenize predates ERC-4626 (kittycorn-contracts #80) and has no convertToAssets
   tokenizeRateFromVault: boolean
 
   // token overrides are used to override RPC calls for the symbol, name, and
