@@ -57,12 +57,14 @@ export function handleRepay(event: Repay): void {
   const subgraphConfig: SubgraphConfig = getSubgraphConfig()
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
   const assetId = event.params.ulToken.toHexString()
-  const repayFee = BigDecimal.fromString(event.params.repayFee.toString())
   const bundle = Bundle.load('1')
   const token = Token.load(assetId)
   if (token !== null && bundle !== null) {
     const kittycornDayData = updateKittycornDayData(event.block, kittycornPositionManagerAddress)
-    const amountETH = repayFee.times(token.derivedETH)
+    const amountETH = event.params.repayFee
+      .toBigDecimal()
+      .div(exponentToBigDecimal(token.decimals))
+      .times(token.derivedETH)
     const amountUSD = amountETH.times(bundle.ethPriceUSD)
     kittycornDayData.borrowFeesUSD = kittycornDayData.borrowFeesUSD.plus(amountUSD)
     kittycornDayData.save()

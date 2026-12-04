@@ -1,4 +1,4 @@
-import { Address, BigInt, Bytes, ethereum, store } from '@graphprotocol/graph-ts'
+import { Address, BigDecimal, BigInt, Bytes, ethereum, store } from '@graphprotocol/graph-ts'
 import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, test } from 'matchstick-as'
 
 import { handleBorrow, handleEnableCollateral, handleRepay } from '../../src/mappings/bank'
@@ -463,5 +463,23 @@ describe('handleRepay', () => {
 
     // borrowAmount should be clamped to 0 (not negative -12)
     assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
+  })
+
+  test('success - handleRepay adds the repayFee, scaled by the token decimals, to borrowFeesUSD', () => {
+    const repayFee = BigInt.fromString('1000')
+    handleRepay(
+      createRepayEvent(
+        BigInt.fromString(BANK_POSITION_ID),
+        Address.fromString(USDT_ADDRESS),
+        BigInt.fromString('2000000'),
+        repayFee,
+      ),
+    )
+
+    // 1000 raw units of a 6-decimal token is 0.001 token
+    const feeToken = repayFee.toBigDecimal().div(BigDecimal.fromString('1000000'))
+    const expectedFeeUSD = feeToken.times(TEST_USDC_DERIVED_ETH).times(TEST_ETH_PRICE_USD)
+    const dayId = (MOCK_EVENT.block.timestamp.toI32() / 86400).toString()
+    assert.fieldEquals('KittycornDayData', dayId, 'borrowFeesUSD', expectedFeeUSD.toString())
   })
 })
