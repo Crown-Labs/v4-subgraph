@@ -10,11 +10,11 @@ import {
   test,
 } from 'matchstick-as'
 
-import { handleEnableCollateral, handleSettleBadDebt } from '../../src/mappings/bank'
+import { handleEnableCollateral, handleSettleBadDebt, handleSettleBadDebtHelper } from '../../src/mappings/bank'
 import { EnableCollateral, SettleBadDebt } from '../../src/types/KittycornBank/KittycornBank'
 import { BorrowAsset, LiquidityPosition } from '../../src/types/schema'
 import { ZERO_BI } from '../../src/utils/constants'
-import { MOCK_EVENT, TEST_NETWORK } from './constants'
+import { MOCK_EVENT, TEST_NETWORK, testConfig } from './constants'
 
 const POOL_ID = '0x0000000000000000000000000000000000000000000000000000000000000001'
 const OWNER = '0xa11ce00000000000000000000000000000000001'
@@ -24,6 +24,25 @@ function mockTotalDebt(total: i32): void {
   createMockedFunction(MOCK_EVENT.address, 'getTotalDebtBalance', 'getTotalDebtBalance(address):(uint256)')
     .withArgs([ethereum.Value.fromAddress(Address.fromString(UL_TOKEN))])
     .returns([ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(total))])
+}
+
+function mockBankPositionWithoutShares(positionId: i32): void {
+  const position = changetype<ethereum.Tuple>([
+    ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(75)),
+    ethereum.Value.fromI32(0),
+    ethereum.Value.fromAddress(Address.fromString(OWNER)),
+    ethereum.Value.fromAddress(Address.fromString(UL_TOKEN)),
+    ethereum.Value.fromUnsignedBigInt(ZERO_BI),
+    ethereum.Value.fromAddress(Address.zero()),
+    ethereum.Value.fromUnsignedBigInt(ZERO_BI),
+  ])
+  createMockedFunction(
+    MOCK_EVENT.address,
+    'getKittycornPosition',
+    'getKittycornPosition(uint256):((uint256,uint8,address,address,uint256,address,uint256))',
+  )
+    .withArgs([ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(positionId))])
+    .returns([ethereum.Value.fromTuple(position)])
 }
 
 function createEnableCollateralEvent(positionId: i32, tokenId: i32): EnableCollateral {
@@ -111,5 +130,25 @@ describe('handleSettleBadDebt', () => {
     handleSettleBadDebt(createSettleBadDebtEvent(BigInt.fromI32(400)))
 
     assert.fieldEquals('LiquidityPosition', '75', 'borrowAmount', '600')
+  })
+
+  test('flag on - zeroes the position borrowAmount when the Bank holds no share, whatever the principal says', () => {
+    handleEnableCollateral(createEnableCollateralEvent(3, 75))
+    const liquidityPosition = new LiquidityPosition('75')
+    liquidityPosition.tokenId = BigInt.fromI32(75)
+    liquidityPosition.pool = POOL_ID
+    liquidityPosition.tickLower = BigInt.fromI32(-600)
+    liquidityPosition.tickUpper = BigInt.fromI32(600)
+    liquidityPosition.liquidity = BigInt.fromI32(1)
+    liquidityPosition.borrowAmount = BigInt.fromI32(1000)
+    liquidityPosition.save()
+
+    mockTotalDebt(0)
+    mockBankPositionWithoutShares(3)
+    const config = testConfig()
+    config.bankPositionDebtFromChain = true
+    handleSettleBadDebtHelper(createSettleBadDebtEvent(BigInt.fromI32(400)), config)
+
+    assert.fieldEquals('LiquidityPosition', '75', 'borrowAmount', '0')
   })
 })

@@ -10,11 +10,18 @@ import {
   test,
 } from 'matchstick-as'
 
-import { handleBorrow, handleEnableCollateral, handleRepay } from '../../src/mappings/bank'
+import {
+  handleBorrow,
+  handleBorrowHelper,
+  handleEnableCollateral,
+  handleRepay,
+  handleRepayHelper,
+} from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
 import { Borrow, EnableCollateral, Repay } from '../../src/types/KittycornBank/KittycornBank'
 import { ModifyLiquidity } from '../../src/types/PoolManager/PoolManager'
 import { BankPosition, BorrowAsset, Bundle, LiquidityPosition, Pool, Position, Token } from '../../src/types/schema'
+import { SubgraphConfig } from '../../src/utils/chains'
 import { ZERO_BD, ZERO_BI } from '../../src/utils/constants'
 import { TickMath } from '../../src/utils/liquidityMath/tickMath'
 import {
@@ -27,6 +34,7 @@ import {
   TEST_NETWORK,
   TEST_USDC_DERIVED_ETH,
   TEST_WETH_DERIVED_ETH,
+  testConfig,
   USDC_MAINNET_FIXTURE,
   USDC_WETH_POOL_ID,
   WETH_MAINNET_FIXTURE,
@@ -52,6 +60,47 @@ function mockTotalDebtReverts(ulToken: string): void {
   createMockedFunction(MOCK_EVENT.address, 'getTotalDebtBalance', 'getTotalDebtBalance(address):(uint256)')
     .withArgs([ethereum.Value.fromAddress(Address.fromString(ulToken))])
     .reverts()
+}
+
+function mockBankPosition(positionId: string, borrowToken: string, borrowShare: BigInt): void {
+  const position = changetype<ethereum.Tuple>([
+    ethereum.Value.fromUnsignedBigInt(BigInt.fromString(TOKEN_ID)),
+    ethereum.Value.fromI32(0),
+    ethereum.Value.fromAddress(Address.fromString(OWNER)),
+    ethereum.Value.fromAddress(Address.fromString(borrowToken)),
+    ethereum.Value.fromUnsignedBigInt(borrowShare),
+    ethereum.Value.fromAddress(Address.zero()),
+    ethereum.Value.fromUnsignedBigInt(ZERO_BI),
+  ])
+  createMockedFunction(
+    MOCK_EVENT.address,
+    'getKittycornPosition',
+    'getKittycornPosition(uint256):((uint256,uint8,address,address,uint256,address,uint256))',
+  )
+    .withArgs([ethereum.Value.fromUnsignedBigInt(BigInt.fromString(positionId))])
+    .returns([ethereum.Value.fromTuple(position)])
+}
+
+function mockBankPositionReverts(positionId: string): void {
+  createMockedFunction(
+    MOCK_EVENT.address,
+    'getKittycornPosition',
+    'getKittycornPosition(uint256):((uint256,uint8,address,address,uint256,address,uint256))',
+  )
+    .withArgs([ethereum.Value.fromUnsignedBigInt(BigInt.fromString(positionId))])
+    .reverts()
+}
+
+function mockDebtAmount(ulToken: string, share: BigInt, amount: BigInt): void {
+  createMockedFunction(MOCK_EVENT.address, 'convertToDebtAmount', 'convertToDebtAmount(address,uint256):(uint256)')
+    .withArgs([ethereum.Value.fromAddress(Address.fromString(ulToken)), ethereum.Value.fromUnsignedBigInt(share)])
+    .returns([ethereum.Value.fromUnsignedBigInt(amount)])
+}
+
+function chainDebtConfig(): SubgraphConfig {
+  const config = testConfig()
+  config.bankPositionDebtFromChain = true
+  return config
 }
 
 function createEnableCollateralEvent(positionId: BigInt, tokenId: BigInt, owner: Address): EnableCollateral {
@@ -579,5 +628,76 @@ describe('handleRepay', () => {
     handleRepay(usdtRepay('1200'))
 
     assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '0']])
+  })
+
+  test('flag on - borrowAmount is the Bank debt of the position share', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    mockBankPosition(BANK_POSITION_ID, USDT_ADDRESS, BigInt.fromString('1000'))
+    mockDebtAmount(USDT_ADDRESS, BigInt.fromString('1000'), BigInt.fromString('1000'))
+
+    handleBorrowHelper(usdtBorrow('1000'), chainDebtConfig())
+
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [
+      ['borrowToken', USDT_ADDRESS],
+      ['borrowAmount', '1000'],
+    ])
+  })
+
+  test('flag on - a partial repay leaves the Bank debt, not borrowed minus repaid', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    mockBankPosition(BANK_POSITION_ID, USDT_ADDRESS, BigInt.fromString('1000'))
+    mockDebtAmount(USDT_ADDRESS, BigInt.fromString('1000'), BigInt.fromString('1000'))
+    handleBorrowHelper(usdtBorrow('1000'), chainDebtConfig())
+
+    // 500 shares left are worth 560 with the accrued interest, event arithmetic would give 500
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('560'))
+    mockBankPosition(BANK_POSITION_ID, USDT_ADDRESS, BigInt.fromString('500'))
+    mockDebtAmount(USDT_ADDRESS, BigInt.fromString('500'), BigInt.fromString('560'))
+    handleRepayHelper(usdtRepay('500'), chainDebtConfig())
+
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '560']])
+  })
+
+  test('flag on - a repay that leaves no shares zeroes borrowAmount without converting', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    mockBankPosition(BANK_POSITION_ID, USDT_ADDRESS, BigInt.fromString('1000'))
+    mockDebtAmount(USDT_ADDRESS, BigInt.fromString('1000'), BigInt.fromString('1000'))
+    handleBorrowHelper(usdtBorrow('1000'), chainDebtConfig())
+
+    // no convertToDebtAmount mock for share 0: matchstick panics if it is called
+    mockTotalDebt(USDT_ADDRESS, ZERO_BI)
+    mockBankPosition(BANK_POSITION_ID, USDT_ADDRESS, ZERO_BI)
+    handleRepayHelper(usdtRepay('1050'), chainDebtConfig())
+
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
+  })
+
+  test('flag on - falls back to clamped event arithmetic when getKittycornPosition reverts', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    mockBankPositionReverts(BANK_POSITION_ID)
+    handleBorrowHelper(usdtBorrow('1000'), chainDebtConfig())
+
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '1000']])
+
+    mockTotalDebt(USDT_ADDRESS, ZERO_BI)
+    handleRepayHelper(usdtRepay('1200'), chainDebtConfig())
+
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
+  })
+
+  test('flag off - borrowAmount follows event arithmetic and the position is never read from the Bank', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    // the Bank would answer 777; the flag-off path must not ask
+    mockBankPosition(BANK_POSITION_ID, USDT_ADDRESS, BigInt.fromString('1000'))
+    mockDebtAmount(USDT_ADDRESS, BigInt.fromString('1000'), BigInt.fromString('777'))
+
+    handleBorrowHelper(usdtBorrow('1000'), testConfig())
+
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '1000']])
   })
 })

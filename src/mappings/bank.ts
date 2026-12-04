@@ -164,7 +164,7 @@ function syncBankDebt(update: BankDebtUpdate): void {
   const liquidityPosition = LiquidityPosition.load(tokenId)
   if (liquidityPosition !== null) {
     if (update.setBorrowToken) liquidityPosition.borrowToken = assetId
-    liquidityPosition.borrowAmount = applyDelta(liquidityPosition.borrowAmount, update.fallbackDelta)
+    liquidityPosition.borrowAmount = bankPositionDebt(update, liquidityPosition.borrowAmount)
     liquidityPosition.save()
   }
 }
@@ -175,6 +175,28 @@ function bankTotalDebt(update: BankDebtUpdate, current: BigInt): BigInt {
 
   log.warning('bankTotalDebt: getTotalDebtBalance reverted for ulToken {}', [update.ulToken.toHexString()])
   return applyDelta(current, update.fallbackDelta)
+}
+
+function bankPositionDebt(update: BankDebtUpdate, current: BigInt): BigInt {
+  if (!update.subgraphConfig.bankPositionDebtFromChain) return applyDelta(current, update.fallbackDelta)
+
+  const bank = KittycornBank.bind(update.bank)
+  const position = bank.try_getKittycornPosition(update.positionId)
+  if (position.reverted) {
+    log.warning('bankPositionDebt: getKittycornPosition reverted for positionId {}', [update.positionId.toString()])
+    return applyDelta(current, update.fallbackDelta)
+  }
+
+  const borrowShare = position.value.borrowShare
+  if (borrowShare.isZero()) return ZERO_BI
+
+  // the position's token, not the event's: an earlier event in the same block may have used another token
+  const debt = bank.try_convertToDebtAmount(position.value.borrowToken, borrowShare)
+  if (debt.reverted) {
+    log.warning('bankPositionDebt: convertToDebtAmount reverted for positionId {}', [update.positionId.toString()])
+    return applyDelta(current, update.fallbackDelta)
+  }
+  return debt.value
 }
 
 function applyDelta(current: BigInt, delta: BigInt): BigInt {
