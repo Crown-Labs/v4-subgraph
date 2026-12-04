@@ -2,6 +2,7 @@ import { Address, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
 import {
   Borrow,
+  DelistCollateral,
   EnableCollateral,
   Liquidate as LiquidateEvent,
   LiquidatePosition as LiquidatePositionEvent,
@@ -51,6 +52,19 @@ export function handleEnableCollateral(event: EnableCollateral): void {
 // actual type is DisableCollateral but graphnode cannot combine types
 export function handleDisableCollateral(event: EnableCollateral): void {
   handleCollateralEnableDisable(event, false)
+}
+
+// The pool keeps its terms and stays configured: swap, modifyLiquidity and poolManager keep totalCollateralETH in
+// sync for every PoolAllowCollateral that exists, so only the flag changes.
+export function handleDelistCollateral(event: DelistCollateral): void {
+  const poolId = event.params.poolId.toHexString()
+  const poolCollateral = PoolAllowCollateral.load(poolId)
+  if (poolCollateral === null) {
+    log.warning('handleDelistCollateral: no PoolAllowCollateral for poolId {}', [poolId])
+    return
+  }
+  poolCollateral.allowCollateral = false
+  poolCollateral.save()
 }
 
 export function handleRepay(event: Repay): void {

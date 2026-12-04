@@ -1,6 +1,7 @@
 import {
   handleBorrow,
   handleConfigBorrowToken,
+  handleDelistCollateral,
   handleDisableCollateral,
   handleEnableCollateral,
   handleLiquidate,
@@ -20,6 +21,7 @@ import { handleUnsubscription } from './unsubscribe'
 export {
   handleBorrow,
   handleConfigBorrowToken,
+  handleDelistCollateral,
   handleDisableCollateral,
   handleEnableCollateral,
   handleInitialize,
