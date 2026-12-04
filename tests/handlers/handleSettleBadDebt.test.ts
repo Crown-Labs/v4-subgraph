@@ -1,15 +1,30 @@
 import { Address, BigInt, ethereum } from '@graphprotocol/graph-ts'
-import { afterEach, assert, beforeEach, clearStore, describe, test } from 'matchstick-as'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  clearStore,
+  createMockedFunction,
+  dataSourceMock,
+  describe,
+  test,
+} from 'matchstick-as'
 
 import { handleEnableCollateral, handleSettleBadDebt } from '../../src/mappings/bank'
 import { EnableCollateral, SettleBadDebt } from '../../src/types/KittycornBank/KittycornBank'
 import { BorrowAsset, LiquidityPosition } from '../../src/types/schema'
 import { ZERO_BI } from '../../src/utils/constants'
-import { MOCK_EVENT } from './constants'
+import { MOCK_EVENT, TEST_NETWORK } from './constants'
 
 const POOL_ID = '0x0000000000000000000000000000000000000000000000000000000000000001'
 const OWNER = '0xa11ce00000000000000000000000000000000001'
 const UL_TOKEN = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'
+
+function mockTotalDebt(total: i32): void {
+  createMockedFunction(MOCK_EVENT.address, 'getTotalDebtBalance', 'getTotalDebtBalance(address):(uint256)')
+    .withArgs([ethereum.Value.fromAddress(Address.fromString(UL_TOKEN))])
+    .returns([ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(total))])
+}
 
 function createEnableCollateralEvent(positionId: i32, tokenId: i32): EnableCollateral {
   return new EnableCollateral(
@@ -50,6 +65,7 @@ function createSettleBadDebtEvent(principal: BigInt): SettleBadDebt {
 
 describe('handleSettleBadDebt', () => {
   beforeEach(() => {
+    dataSourceMock.setNetwork(TEST_NETWORK)
     const borrowAsset = new BorrowAsset(UL_TOKEN)
     borrowAsset.token = UL_TOKEN
     borrowAsset.totalSupply = ZERO_BI
@@ -63,12 +79,21 @@ describe('handleSettleBadDebt', () => {
 
   afterEach(() => {
     clearStore()
+    dataSourceMock.resetValues()
   })
 
-  test('lowers BorrowAsset totalBorrowAmount by the settled principal', () => {
+  test('sets BorrowAsset totalBorrowAmount to the Bank value after the settlement', () => {
+    mockTotalDebt(600)
     handleSettleBadDebt(createSettleBadDebtEvent(BigInt.fromI32(400)))
 
     assert.fieldEquals('BorrowAsset', UL_TOKEN, 'totalBorrowAmount', '600')
+  })
+
+  test('takes the Bank value even when it differs from stored minus principal', () => {
+    mockTotalDebt(650)
+    handleSettleBadDebt(createSettleBadDebtEvent(BigInt.fromI32(400)))
+
+    assert.fieldEquals('BorrowAsset', UL_TOKEN, 'totalBorrowAmount', '650')
   })
 
   test('lowers the borrowAmount of the NFT the Bank positionId maps to', () => {
@@ -82,6 +107,7 @@ describe('handleSettleBadDebt', () => {
     liquidityPosition.borrowAmount = BigInt.fromI32(1000)
     liquidityPosition.save()
 
+    mockTotalDebt(600)
     handleSettleBadDebt(createSettleBadDebtEvent(BigInt.fromI32(400)))
 
     assert.fieldEquals('LiquidityPosition', '75', 'borrowAmount', '600')

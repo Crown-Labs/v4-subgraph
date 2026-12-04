@@ -1,5 +1,14 @@
 import { Address, BigDecimal, BigInt, Bytes, ethereum, store } from '@graphprotocol/graph-ts'
-import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, test } from 'matchstick-as'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  clearStore,
+  createMockedFunction,
+  dataSourceMock,
+  describe,
+  test,
+} from 'matchstick-as'
 
 import { handleBorrow, handleEnableCollateral, handleRepay } from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
@@ -32,6 +41,18 @@ const id = Bytes.fromHexString(USDC_WETH_POOL_ID) as Bytes
 const BANK_POSITION_ID = '9'
 const TOKEN_ID = '75'
 const OWNER = '0xa11ce00000000000000000000000000000000001'
+
+function mockTotalDebt(ulToken: string, total: BigInt): void {
+  createMockedFunction(MOCK_EVENT.address, 'getTotalDebtBalance', 'getTotalDebtBalance(address):(uint256)')
+    .withArgs([ethereum.Value.fromAddress(Address.fromString(ulToken))])
+    .returns([ethereum.Value.fromUnsignedBigInt(total)])
+}
+
+function mockTotalDebtReverts(ulToken: string): void {
+  createMockedFunction(MOCK_EVENT.address, 'getTotalDebtBalance', 'getTotalDebtBalance(address):(uint256)')
+    .withArgs([ethereum.Value.fromAddress(Address.fromString(ulToken))])
+    .reverts()
+}
 
 function createEnableCollateralEvent(positionId: BigInt, tokenId: BigInt, owner: Address): EnableCollateral {
   return new EnableCollateral(
@@ -82,6 +103,23 @@ function createBorrowEvent(positionId: BigInt, ulToken: Address, borrowAmount: B
       new ethereum.EventParam('borrowAmount', ethereum.Value.fromUnsignedBigInt(borrowAmount)),
     ],
     MOCK_EVENT.receipt,
+  )
+}
+
+function usdtBorrow(amount: string): Borrow {
+  return createBorrowEvent(
+    BigInt.fromString(BANK_POSITION_ID),
+    Address.fromString(USDT_ADDRESS),
+    BigInt.fromString(amount),
+  )
+}
+
+function usdtRepay(amount: string): Repay {
+  return createRepayEvent(
+    BigInt.fromString(BANK_POSITION_ID),
+    Address.fromString(USDT_ADDRESS),
+    BigInt.fromString(amount),
+    ZERO_BI,
   )
 }
 
@@ -217,6 +255,7 @@ describe('handleBorrow', () => {
       borrowAmount,
     )
 
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(borrowEvent)
 
     // Verify borrowToken references Token entity and borrowAmount is set
@@ -236,6 +275,7 @@ describe('handleBorrow', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount1,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount1)
     handleBorrow(borrowEvent1)
 
     // Second borrow: 2 USDT
@@ -245,6 +285,7 @@ describe('handleBorrow', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount2,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount1.plus(borrowAmount2))
     handleBorrow(borrowEvent2)
 
     // Verify borrowAmount is accumulated
@@ -264,9 +305,19 @@ describe('handleBorrow', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(borrowEvent)
 
     assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', borrowAmount.toString()]])
+  })
+
+  test('success - handleBorrow takes BorrowAsset totalBorrowAmount from the Bank', () => {
+    setupLiquidityPosition(TOKEN_ID)
+
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    handleBorrow(usdtBorrow('1000'))
+
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '1000']])
   })
 
   test('success - handleBorrow without a BankPosition updates the asset total and no LiquidityPosition', () => {
@@ -276,6 +327,7 @@ describe('handleBorrow', () => {
     setupLiquidityPosition(TOKEN_ID)
 
     const borrowAmount = BigInt.fromString('1000000')
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(createBorrowEvent(BigInt.fromString(BANK_POSITION_ID), Address.fromString(USDT_ADDRESS), borrowAmount))
 
     assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', borrowAmount.toString()]])
@@ -359,6 +411,7 @@ describe('handleRepay', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(borrowEvent)
 
     // Repay 2 USDT
@@ -370,6 +423,7 @@ describe('handleRepay', () => {
       repayAmount,
       repayFee,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount.minus(repayAmount))
     handleRepay(repayEvent)
 
     const expectedRemaining = borrowAmount.minus(repayAmount)
@@ -386,6 +440,7 @@ describe('handleRepay', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(borrowEvent)
 
     // Repay 2 USDT
@@ -397,6 +452,7 @@ describe('handleRepay', () => {
       repayAmount,
       repayFee,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount.minus(repayAmount))
     handleRepay(repayEvent)
 
     const expectedRemaining = borrowAmount.minus(repayAmount)
@@ -413,6 +469,7 @@ describe('handleRepay', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(borrowEvent)
 
     // Repay full amount
@@ -423,8 +480,10 @@ describe('handleRepay', () => {
       borrowAmount,
       repayFee,
     )
+    mockTotalDebt(USDT_ADDRESS, ZERO_BI)
     handleRepay(repayEvent)
 
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '0']])
     assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
   })
 
@@ -441,6 +500,7 @@ describe('handleRepay', () => {
       Address.fromString(USDT_ADDRESS),
       borrowAmount,
     )
+    mockTotalDebt(USDT_ADDRESS, borrowAmount)
     handleBorrow(borrowEvent)
 
     // Verify after borrow
@@ -459,6 +519,7 @@ describe('handleRepay', () => {
       repayAmount,
       repayFee,
     )
+    mockTotalDebt(USDT_ADDRESS, ZERO_BI)
     handleRepay(repayEvent)
 
     // borrowAmount should be clamped to 0 (not negative -12)
@@ -467,6 +528,7 @@ describe('handleRepay', () => {
 
   test('success - handleRepay adds the repayFee, scaled by the token decimals, to borrowFeesUSD', () => {
     const repayFee = BigInt.fromString('1000')
+    mockTotalDebt(USDT_ADDRESS, ZERO_BI)
     handleRepay(
       createRepayEvent(
         BigInt.fromString(BANK_POSITION_ID),
@@ -481,5 +543,41 @@ describe('handleRepay', () => {
     const expectedFeeUSD = feeToken.times(TEST_USDC_DERIVED_ETH).times(TEST_ETH_PRICE_USD)
     const dayId = (MOCK_EVENT.block.timestamp.toI32() / 86400).toString()
     assert.fieldEquals('KittycornDayData', dayId, 'borrowFeesUSD', expectedFeeUSD.toString())
+  })
+
+  test('a repay that retires interest leaves the Bank value, not a negative or clamped sum', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    handleBorrow(usdtBorrow('1000'))
+
+    // repayAmount carries 50 of accrued interest, so event arithmetic would give -50, clamped to 0
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('30'))
+    handleRepay(usdtRepay('1050'))
+
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '30']])
+  })
+
+  test('a partial repay leaves the Bank value, not borrowed minus repaid', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
+    handleBorrow(usdtBorrow('1000'))
+
+    // 60 of interest accrued, so 500 repaid leaves 560 and event arithmetic would give 500
+    mockTotalDebt(USDT_ADDRESS, BigInt.fromString('560'))
+    handleRepay(usdtRepay('500'))
+
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '560']])
+  })
+
+  test('falls back to clamped event arithmetic when getTotalDebtBalance reverts', () => {
+    setupLiquidityPosition(TOKEN_ID)
+    mockTotalDebtReverts(USDT_ADDRESS)
+    handleBorrow(usdtBorrow('1000'))
+
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '1000']])
+
+    handleRepay(usdtRepay('1200'))
+
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', '0']])
   })
 })
