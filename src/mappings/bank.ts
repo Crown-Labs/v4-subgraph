@@ -1,8 +1,10 @@
-import { Address, BigDecimal, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
+import { Address, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
 import {
   Borrow,
+  DelistCollateral,
   EnableCollateral,
+  KittycornBank,
   Liquidate as LiquidateEvent,
   LiquidatePosition as LiquidatePositionEvent,
   Repay,
@@ -11,6 +13,7 @@ import {
   SettleBadDebt,
 } from '../types/KittycornBank/KittycornBank'
 import {
+  BankPosition,
   BorrowAsset,
   Bundle,
   LiquidatePosition,
@@ -23,7 +26,7 @@ import {
 } from '../types/schema'
 import { exponentToBigDecimal, loadKittycornPositionManager } from '../utils'
 import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
-import { ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
+import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
 import { fetchTokenDecimals, fetchTokenName, fetchTokenSymbol, fetchTokenTotalSupply } from '../utils/token'
 
@@ -52,68 +55,180 @@ export function handleDisableCollateral(event: EnableCollateral): void {
   handleCollateralEnableDisable(event, false)
 }
 
+// The pool keeps its terms and stays configured: swap, modifyLiquidity and poolManager keep totalCollateralETH in
+// sync for every PoolAllowCollateral that exists, so only the flag changes.
+export function handleDelistCollateral(event: DelistCollateral): void {
+  const poolId = event.params.poolId.toHexString()
+  const poolCollateral = PoolAllowCollateral.load(poolId)
+  if (poolCollateral === null) {
+    log.warning('handleDelistCollateral: no PoolAllowCollateral for poolId {}', [poolId])
+    return
+  }
+  poolCollateral.allowCollateral = false
+  poolCollateral.save()
+}
+
 export function handleRepay(event: Repay): void {
-  const subgraphConfig: SubgraphConfig = getSubgraphConfig()
+  handleRepayHelper(event, getSubgraphConfig())
+}
+
+export function handleRepayHelper(event: Repay, subgraphConfig: SubgraphConfig): void {
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
   const assetId = event.params.ulToken.toHexString()
-  const repayFee = BigDecimal.fromString(event.params.repayFee.toString())
   const bundle = Bundle.load('1')
   const token = Token.load(assetId)
   if (token !== null && bundle !== null) {
     const kittycornDayData = updateKittycornDayData(event.block, kittycornPositionManagerAddress)
-    const amountETH = repayFee.times(token.derivedETH)
+    const amountETH = event.params.repayFee
+      .toBigDecimal()
+      .div(exponentToBigDecimal(token.decimals))
+      .times(token.derivedETH)
     const amountUSD = amountETH.times(bundle.ethPriceUSD)
     kittycornDayData.borrowFeesUSD = kittycornDayData.borrowFeesUSD.plus(amountUSD)
     kittycornDayData.save()
   }
 
-  reduceBorrow(assetId, event.params.positionId.toString(), event.params.repayAmount)
+  syncBankDebt(
+    new BankDebtUpdate(
+      event.address,
+      event.params.ulToken,
+      event.params.positionId,
+      event.params.repayAmount.neg(),
+      false,
+      subgraphConfig,
+    ),
+  )
 }
 
 export function handleSettleBadDebt(event: SettleBadDebt): void {
-  reduceBorrow(event.params.ulToken.toHexString(), event.params.positionId.toString(), event.params.principal)
+  handleSettleBadDebtHelper(event, getSubgraphConfig())
 }
 
-function reduceBorrow(assetId: string, positionId: string, amount: BigInt): void {
-  const borrowAsset = BorrowAsset.load(assetId)
-  if (borrowAsset !== null) {
-    borrowAsset.totalBorrowAmount = borrowAsset.totalBorrowAmount.minus(amount)
-    borrowAsset.save()
-  }
-
-  // Update borrow amount for the liquidity position
-  const liquidityPosition = LiquidityPosition.load(positionId)
-  if (liquidityPosition !== null) {
-    const newBorrowAmount = liquidityPosition.borrowAmount.minus(amount)
-    liquidityPosition.borrowAmount = newBorrowAmount.gt(ZERO_BI) ? newBorrowAmount : ZERO_BI
-    liquidityPosition.save()
-  }
+export function handleSettleBadDebtHelper(event: SettleBadDebt, subgraphConfig: SubgraphConfig): void {
+  syncBankDebt(
+    new BankDebtUpdate(
+      event.address,
+      event.params.ulToken,
+      event.params.positionId,
+      event.params.principal.neg(),
+      false,
+      subgraphConfig,
+    ),
+  )
 }
 
 export function handleBorrow(event: Borrow): void {
-  const assetId = event.params.ulToken.toHexString()
-  const positionId = event.params.positionId.toString()
-  const borrowAmount = event.params.borrowAmount
+  handleBorrowHelper(event, getSubgraphConfig())
+}
 
-  // Update total borrow amount for the asset
+export function handleBorrowHelper(event: Borrow, subgraphConfig: SubgraphConfig): void {
+  syncBankDebt(
+    new BankDebtUpdate(
+      event.address,
+      event.params.ulToken,
+      event.params.positionId,
+      event.params.borrowAmount,
+      true,
+      subgraphConfig,
+    ),
+  )
+}
+
+class BankDebtUpdate {
+  constructor(
+    public bank: Address,
+    public ulToken: Address,
+    public positionId: BigInt,
+    // Borrow adds, Repay and SettleBadDebt subtract. Used when a Bank call reverts, and for the position where
+    // bankPositionDebtFromChain is off.
+    public fallbackDelta: BigInt,
+    public setBorrowToken: boolean,
+    public subgraphConfig: SubgraphConfig,
+  ) {}
+}
+
+// Summing events drifts: Repay.repayAmount includes the interest accrued since the borrow, which
+// Borrow.borrowAmount never carried, so repays subtract more than borrows added. The Bank holds the real debt.
+function syncBankDebt(update: BankDebtUpdate): void {
+  const assetId = update.ulToken.toHexString()
+
   const borrowAsset = BorrowAsset.load(assetId)
   if (borrowAsset !== null) {
-    borrowAsset.totalBorrowAmount = borrowAsset.totalBorrowAmount.plus(borrowAmount)
+    borrowAsset.totalBorrowAmount = bankTotalDebt(update, borrowAsset.totalBorrowAmount)
     borrowAsset.save()
   }
 
-  // Update borrow amount for the liquidity position
-  const liquidityPosition = LiquidityPosition.load(positionId)
+  const tokenId = bankPositionTokenId(update.positionId.toString())
+  if (tokenId === null) return
+
+  const liquidityPosition = LiquidityPosition.load(tokenId)
   if (liquidityPosition !== null) {
-    liquidityPosition.borrowToken = assetId
-    liquidityPosition.borrowAmount = liquidityPosition.borrowAmount.plus(borrowAmount)
+    if (update.setBorrowToken) liquidityPosition.borrowToken = assetId
+    liquidityPosition.borrowAmount = bankPositionDebt(update, liquidityPosition.borrowAmount)
     liquidityPosition.save()
   }
+}
+
+function bankTotalDebt(update: BankDebtUpdate, current: BigInt): BigInt {
+  const result = KittycornBank.bind(update.bank).try_getTotalDebtBalance(update.ulToken)
+  if (!result.reverted) return result.value
+
+  log.warning('bankTotalDebt: getTotalDebtBalance reverted for ulToken {}', [update.ulToken.toHexString()])
+  return applyDelta(current, update.fallbackDelta)
+}
+
+function bankPositionDebt(update: BankDebtUpdate, current: BigInt): BigInt {
+  if (!update.subgraphConfig.bankPositionDebtFromChain) return applyDelta(current, update.fallbackDelta)
+
+  const bank = KittycornBank.bind(update.bank)
+  const position = bank.try_getKittycornPosition(update.positionId)
+  if (position.reverted) {
+    log.warning('bankPositionDebt: getKittycornPosition reverted for positionId {}', [update.positionId.toString()])
+    return applyDelta(current, update.fallbackDelta)
+  }
+
+  const borrowShare = position.value.borrowShare
+  if (borrowShare.isZero()) return ZERO_BI
+
+  // the position's token, not the event's: an earlier event in the same block may have used another token
+  const debt = bank.try_convertToDebtAmount(position.value.borrowToken, borrowShare)
+  if (debt.reverted) {
+    log.warning('bankPositionDebt: convertToDebtAmount reverted for positionId {}', [update.positionId.toString()])
+    return applyDelta(current, update.fallbackDelta)
+  }
+  return debt.value
+}
+
+function applyDelta(current: BigInt, delta: BigInt): BigInt {
+  const next = current.plus(delta)
+  return next.gt(ZERO_BI) ? next : ZERO_BI
+}
+
+// Borrow, Repay and SettleBadDebt carry only the Bank positionId, which is not the NFT tokenId.
+function bankPositionTokenId(positionId: string): string | null {
+  const bankPosition = BankPosition.load(positionId)
+  if (bankPosition === null) {
+    log.warning('bankPositionTokenId: no BankPosition for positionId {}', [positionId])
+    return null
+  }
+  return bankPosition.tokenId.toString()
 }
 
 function handleCollateralEnableDisable(event: EnableCollateral, isCollateral: boolean): void {
   const tokenId = event.params.tokenId.toString()
   const position = Position.load(tokenId)
+
+  if (isCollateral) {
+    const bankPosition = new BankPosition(event.params.positionId.toString())
+    bankPosition.positionId = event.params.positionId
+    bankPosition.tokenId = event.params.tokenId
+    bankPosition.owner = event.params.owner.toHexString()
+    if (position !== null) {
+      bankPosition.position = position.id
+    }
+    bankPosition.save()
+  }
+
   if (position === null) {
     log.error('handleCollateralEnableDisable: position not found for tokenId {}', [tokenId])
     return
@@ -398,10 +513,11 @@ export function handleLiquidatePositionHelper(
   liqPosition.position = position.id
 
   position.isLiquidated = true
+  position.isCollateral = false
   position.liquidatedOwner = liquidation.owner.toHexString()
 
   kittycornDayData.liquidateFeesUSD = kittycornDayData.liquidateFeesUSD.plus(
-    BigDecimal.fromString(liquidation.discountValue.toString()),
+    liquidation.discountValue.toBigDecimal().div(AAVE_ORACLE_BASE_CURRENCY_UNIT),
   )
 
   const timestamp = liquidation.block.timestamp.toI32()

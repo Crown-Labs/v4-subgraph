@@ -55,6 +55,9 @@ This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and 
 
    - Manages borrowing/lending functionality
    - Handles collateral configuration and liquidations
+   - The Bank positionId is not the NFT tokenId. `BankPosition` (written on `EnableCollateral`) maps it, and `handleBorrow` / `handleRepay` / `handleSettleBadDebt` go through it
+   - `KittycornDayData.borrowFeesUSD` and `liquidateFeesUSD` are USD (`repayFee` scaled by the token decimals, the liquidation discount by the Aave oracle unit 1e8), while `LiquidatePosition` amounts stay raw
+   - `BorrowAsset.totalBorrowAmount` (`getTotalDebtBalance`) and `LiquidityPosition.borrowAmount` (`getKittycornPosition` + `convertToDebtAmount` where `bankPositionDebtFromChain`) are read from the Bank at every Borrow, Repay and SettleBadDebt, because interest accrues with no event and `Repay.repayAmount` includes it. Between events they are stale by the accrued interest. arbitrum-one keeps the event arithmetic for positions until its Bank is upgraded
 
 ### Changing the base-sepolia Bank (new proxy)
 

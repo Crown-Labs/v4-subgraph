@@ -67,6 +67,9 @@ export class SubgraphConfig {
   // address of the kittycorn bank contract
   kittycornBankAddress: string
 
+  // read LiquidityPosition.borrowAmount from the Bank's getKittycornPosition and convertToDebtAmount
+  bankPositionDebtFromChain: boolean
+
   // address of the kittycorn position manager contract
   kittycornPositionManagerAddress: string
 
@@ -143,6 +146,8 @@ export function getSubgraphConfig(): SubgraphConfig {
         decimals: BigInt.fromI32(18),
       },
       kittycornBankAddress: '0xf0e778f51865b9c3bcbfe2b59ad19a12d6d1a0fc',
+      // its Bank returns a 5-field KittycornPosition and has no convertToDebtAmount, so the shared ABI cannot decode it
+      bankPositionDebtFromChain: false,
       kittycornPositionManagerAddress: '0x0989f4a52cc70099392b38e3d405e4f515d12630',
       kittycornMigratorAddress: '0xc78c603644b59ccbc869fa36b72ade24c9e04c40',
     }
@@ -187,6 +192,7 @@ export function getSubgraphConfig(): SubgraphConfig {
         decimals: BigInt.fromI32(18),
       },
       kittycornBankAddress: BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS,
+      bankPositionDebtFromChain: true,
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
       kittycornPositionManagerAddress: '0x8d704704c749c2e3c42a0ffae7c8cb07fd8d3887',
       kittycornMigratorAddress: '0x1397ff278d7f21f836018fb5853579911e08b2b5',

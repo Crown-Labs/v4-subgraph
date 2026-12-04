@@ -46,6 +46,7 @@ export function testConfig(): SubgraphConfig {
     tokenizes: [],
     tokenizeRateFromVault: false,
     kittycornBankAddress: KITTYCORN_BANK_ADDRESS,
+    bankPositionDebtFromChain: false,
     kittycornPositionManagerAddress: KITTYCORN_POSITION_MANAGER_ADDRESS,
     kittycornMigratorAddress: KITTYCORN_MIGRATOR_ADDRESS,
   }
