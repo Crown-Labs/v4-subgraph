@@ -24,29 +24,35 @@ export const POOL_FEE_TIER_05 = 500
 export const USDC_WETH_POOL_ID = '0x85c41d6535ebab7661979fa7a5d331e4cb229b4d1e7dde1a78ae298fab8ca5bb'
 export const WBTC_WETH_POOL_ID = '0x0dac90a31985829dc2bbeb5e70fd7e302ef8ca149f58dc485e71f53735bad8e4'
 
-export const TEST_CONFIG: SubgraphConfig = {
-  poolManagerAddress: POOL_MANAGER_ADDRESS,
-  stablecoinWrappedNativePoolId: USDC_WETH_POOL_ID,
-  stablecoinIsToken0: true,
-  wrappedNativeAddress: WETH_MAINNET_ADDRESS,
-  minimumNativeLocked: ZERO_BD,
-  stablecoinAddresses: [USDC_MAINNET_ADDRESS],
-  whitelistTokens: [WETH_MAINNET_ADDRESS, USDC_MAINNET_ADDRESS],
-  tokenOverrides: [],
-  poolsToSkip: [],
-  restrictPoolsToKnownTokens: false,
-  allowedPoolIds: [],
-  poolMappings: [],
-  nativeTokenDetails: {
-    symbol: 'ETH',
-    name: 'Ethereum',
-    decimals: BigInt.fromI32(18),
-  },
-  tokenizes: [],
-  kittycornBankAddress: KITTYCORN_BANK_ADDRESS,
-  kittycornPositionManagerAddress: KITTYCORN_POSITION_MANAGER_ADDRESS,
-  kittycornMigratorAddress: KITTYCORN_MIGRATOR_ADDRESS,
+export function testConfig(): SubgraphConfig {
+  return {
+    poolManagerAddress: POOL_MANAGER_ADDRESS,
+    stablecoinWrappedNativePoolId: USDC_WETH_POOL_ID,
+    stablecoinIsToken0: true,
+    wrappedNativeAddress: WETH_MAINNET_ADDRESS,
+    minimumNativeLocked: ZERO_BD,
+    stablecoinAddresses: [USDC_MAINNET_ADDRESS],
+    whitelistTokens: [WETH_MAINNET_ADDRESS, USDC_MAINNET_ADDRESS],
+    tokenOverrides: [],
+    poolsToSkip: [],
+    restrictPoolsToKnownTokens: false,
+    allowedPoolIds: [],
+    poolMappings: [],
+    nativeTokenDetails: {
+      symbol: 'ETH',
+      name: 'Ethereum',
+      decimals: BigInt.fromI32(18),
+    },
+    tokenizes: [],
+    tokenizeRateFromVault: false,
+    kittycornBankAddress: KITTYCORN_BANK_ADDRESS,
+    bankPositionDebtFromChain: false,
+    kittycornPositionManagerAddress: KITTYCORN_POSITION_MANAGER_ADDRESS,
+    kittycornMigratorAddress: KITTYCORN_MIGRATOR_ADDRESS,
+  }
 }
+
+export const TEST_CONFIG = testConfig()
 
 export class TokenFixture {
   address: string

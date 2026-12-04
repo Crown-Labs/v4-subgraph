@@ -30,6 +30,8 @@ dataSources:
           file: ./abis/ERC20NameBytes.json
         - name: PoolManager
           file: ./abis/PoolManager.json
+        - name: Tokenize
+          file: ./abis/Tokenize.json
       eventHandlers:
         - event: Initialize(indexed bytes32,indexed address,indexed
             address,uint24,int24,address,uint160,int24)
@@ -88,6 +90,7 @@ dataSources:
         - BorrowAsset
         - Token
         - LiquidatePosition
+        - BankPosition
       abis:
         - name: KittycornBank
           file: ./abis/KittycornBank.json
@@ -103,13 +106,20 @@ dataSources:
         - event: LiquidatePosition(indexed uint256,indexed uint256,indexed
             address,address,uint256,uint256,uint256,uint256,uint256)
           handler: handleLiquidatePosition
+        - event: Liquidate(indexed uint256,indexed uint256,indexed
+            address,address,uint256,uint256,uint256,uint256,uint256)
+          handler: handleLiquidate
         - event: SetConfigCollateral(indexed bytes32,bool,uint256,uint256,uint256)
           handler: handleSetConfigCollateral
         - event: EnableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleEnableCollateral
         - event: DisableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleDisableCollateral
+        - event: DelistCollateral(indexed bytes32)
+          handler: handleDelistCollateral
         - event: Repay(indexed uint256,indexed address,uint256,uint256)
           handler: handleRepay
+        - event: SettleBadDebt(indexed uint256,indexed address,uint256,uint256,uint256,uint256)
+          handler: handleSettleBadDebt
         - event: Borrow(indexed uint256,indexed address,uint256)
           handler: handleBorrow

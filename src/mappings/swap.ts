@@ -15,9 +15,9 @@ import {
   updateUserSwapDayData,
 } from '../utils/intervalUpdates'
 import {
+  applyTokenizeDerivedETH,
   findNativePerToken,
   getNativePriceInUSD,
-  getTokenizeDerivedETH,
   getTrackedAmountUSD,
   refreshStablecoinDerivedETH,
   sqrtPriceX96ToTokenPrices,
@@ -32,7 +32,6 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
   const poolManagerAddress = subgraphConfig.poolManagerAddress
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
   const stablecoinWrappedNativePoolId = subgraphConfig.stablecoinWrappedNativePoolId
-  const stablecoinIsToken0 = subgraphConfig.stablecoinIsToken0
   const wrappedNativeAddress = subgraphConfig.wrappedNativeAddress
   const stablecoinAddresses = subgraphConfig.stablecoinAddresses
   const minimumNativeLocked = subgraphConfig.minimumNativeLocked
@@ -73,27 +72,9 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
       amount1Abs = amount1.times(BigDecimal.fromString('-1'))
     }
 
-    const tokenize0DerivedETH = getTokenizeDerivedETH(
-      token0.id,
-      tokenizes,
-      wrappedNativeAddress,
-      stablecoinAddresses,
-      minimumNativeLocked,
-    )
-    if (tokenize0DerivedETH !== null) {
-      token0.derivedETH = tokenize0DerivedETH
-    }
+    applyTokenizeDerivedETH(token0, subgraphConfig)
 
-    const tokenize1DerivedETH = getTokenizeDerivedETH(
-      token1.id,
-      tokenizes,
-      wrappedNativeAddress,
-      stablecoinAddresses,
-      minimumNativeLocked,
-    )
-    if (tokenize1DerivedETH !== null) {
-      token1.derivedETH = tokenize1DerivedETH
-    }
+    applyTokenizeDerivedETH(token1, subgraphConfig)
 
     const amount0ETH = amount0Abs.times(token0.derivedETH)
     const amount1ETH = amount1Abs.times(token1.derivedETH)
@@ -174,7 +155,7 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
     pool.save()
 
     // update USD pricing
-    bundle.ethPriceUSD = getNativePriceInUSD(stablecoinWrappedNativePoolId, stablecoinIsToken0)
+    bundle.ethPriceUSD = getNativePriceInUSD(subgraphConfig)
 
     bundle.save()
 
@@ -182,6 +163,10 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
     // at 1 / ethPriceUSD too, since nothing else rewrites them while their own pools are idle
     if (pool.id == stablecoinWrappedNativePoolId) {
       refreshStablecoinDerivedETH(stablecoinAddresses, bundle.ethPriceUSD, [token0.id, token1.id])
+      // when the pricing pool is a tokenize pool (base-sepolia tWETH/tUSDC), the tokenize derivedETH set above
+      // came from the pre-swap ethPriceUSD; recompute it so this pool's TVL uses the price the swap just set
+      applyTokenizeDerivedETH(token0, subgraphConfig)
+      applyTokenizeDerivedETH(token1, subgraphConfig)
     }
 
     const isToken0Tokenize = getIsTokenize(token0.id, tokenizes)

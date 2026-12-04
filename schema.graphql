@@ -568,16 +568,14 @@ type LiquidityPosition @entity {
   borrowAmount: BigInt!
 }
 
-type BankPosition @entity {
+# One Bank position per EnableCollateral. The Bank allocates its own positionId, which is not the NFT tokenId.
+type BankPosition @entity(immutable: true) {
+  # Bank positionId
   id: ID!
-  tokenId: BigInt!
   positionId: BigInt!
-  currency0: Token!
-  currency1: Token!
-  fee: BigInt!
-  tickSpacing: BigInt!
-  hooks: String!
-  positionInfo: BigInt!
+  tokenId: BigInt!
+  owner: String!
+  position: Position
 }
 
 type PoolAllowCollateral @entity {

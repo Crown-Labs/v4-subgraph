@@ -15,6 +15,7 @@ import {
   NATIVE_TOKEN_FIXTURE,
   TEST_CONFIG,
   TEST_ETH_PRICE_USD,
+  testConfig,
   USDC_MAINNET_FIXTURE,
   USDC_WETH_05_MAINNET_POOL_FIXTURE,
   USDC_WETH_POOL_ID,
@@ -104,7 +105,7 @@ describe('handleInitialize', () => {
       ['token1Price', expectedPrices[1].toString()],
     ])
 
-    const expectedEthPrice = getNativePriceInUSD(USDC_WETH_POOL_ID, true)
+    const expectedEthPrice = getNativePriceInUSD(TEST_CONFIG)
     assertObjectMatches('Bundle', '1', [['ethPriceUSD', expectedEthPrice.toString()]])
 
     const expectedToken0Price = findNativePerToken(
@@ -125,10 +126,19 @@ describe('handleInitialize', () => {
   })
 })
 
+function nativePriceWith(stablecoinWrappedNativePoolId: string, stablecoinIsToken0: boolean): BigDecimal {
+  const config = testConfig()
+  config.stablecoinWrappedNativePoolId = stablecoinWrappedNativePoolId
+  config.stablecoinIsToken0 = stablecoinIsToken0
+  return getNativePriceInUSD(config)
+}
+
 describe('getEthPriceInUSD', () => {
   beforeEach(() => {
     clearStore()
     createAndStoreTestPool(USDC_WETH_05_MAINNET_POOL_FIXTURE)
+    createAndStoreTestToken(USDC_MAINNET_FIXTURE)
+    createAndStoreTestToken(WETH_MAINNET_FIXTURE)
   })
 
   test('success - stablecoin is token0', () => {
@@ -136,7 +146,7 @@ describe('getEthPriceInUSD', () => {
     pool.token0Price = BigDecimal.fromString('1')
     pool.save()
 
-    const ethPriceUSD = getNativePriceInUSD(USDC_WETH_POOL_ID, true)
+    const ethPriceUSD = getNativePriceInUSD(TEST_CONFIG)
 
     assert.assertTrue(ethPriceUSD == BigDecimal.fromString('1'))
   })
@@ -146,7 +156,7 @@ describe('getEthPriceInUSD', () => {
     pool.token1Price = BigDecimal.fromString('1')
     pool.save()
 
-    const ethPriceUSD = getNativePriceInUSD(USDC_WETH_POOL_ID, false)
+    const ethPriceUSD = nativePriceWith(USDC_WETH_POOL_ID, false)
 
     assert.assertTrue(ethPriceUSD == BigDecimal.fromString('1'))
   })
@@ -157,7 +167,7 @@ describe('getEthPriceInUSD', () => {
     pool.token1Price = BigDecimal.fromString('1')
     pool.save()
 
-    const ethPriceUSD = getNativePriceInUSD(ADDRESS_ZERO, true)
+    const ethPriceUSD = nativePriceWith(ADDRESS_ZERO, true)
     assert.assertTrue(ethPriceUSD == BigDecimal.fromString('0'))
   })
 })

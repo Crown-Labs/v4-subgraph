@@ -3,12 +3,12 @@ import { assert, describe, test } from 'matchstick-as'
 import { SubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO } from '../../src/utils/constants'
 import { isKnownToken, isPoolAllowed } from '../../src/utils/poolAllowlist'
-import { TEST_CONFIG } from '../handlers/constants'
+import { TEST_CONFIG, testConfig } from '../handlers/constants'
 
 const WETH = '0x4200000000000000000000000000000000000006'
 const USDC = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'
-const TUSDC = '0x9fffc7710fd0df623a4007904516db6b323710a7'
-const TWETH = '0x54270025def2f08333cfbb8a68d9a94b6ac20f20'
+const TUSDC = '0x752b93a7e89ab4b20bfc99b0d914546849a1d67c'
+const TWETH = '0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6'
 const RANDOM_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const RANDOM_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 
@@ -18,28 +18,17 @@ const OTHER_POOL = '0x0000000000000000000000000000000000000000000000000000000000
 
 // TEST_CONFIG with the restriction switched on and a small known-token set
 function restrictedConfig(): SubgraphConfig {
-  return {
-    poolManagerAddress: TEST_CONFIG.poolManagerAddress,
-    stablecoinWrappedNativePoolId: PRICE_POOL,
-    stablecoinIsToken0: true,
-    wrappedNativeAddress: WETH,
-    minimumNativeLocked: TEST_CONFIG.minimumNativeLocked,
-    stablecoinAddresses: [USDC],
-    whitelistTokens: TEST_CONFIG.whitelistTokens,
-    tokenOverrides: TEST_CONFIG.tokenOverrides,
-    poolsToSkip: [],
-    restrictPoolsToKnownTokens: true,
-    allowedPoolIds: [EXTRA_POOL],
-    poolMappings: [],
-    nativeTokenDetails: TEST_CONFIG.nativeTokenDetails,
-    tokenizes: [
-      [TWETH, WETH],
-      [TUSDC, USDC],
-    ],
-    kittycornBankAddress: TEST_CONFIG.kittycornBankAddress,
-    kittycornPositionManagerAddress: TEST_CONFIG.kittycornPositionManagerAddress,
-    kittycornMigratorAddress: TEST_CONFIG.kittycornMigratorAddress,
-  }
+  const config = testConfig()
+  config.stablecoinWrappedNativePoolId = PRICE_POOL
+  config.wrappedNativeAddress = WETH
+  config.stablecoinAddresses = [USDC]
+  config.restrictPoolsToKnownTokens = true
+  config.allowedPoolIds = [EXTRA_POOL]
+  config.tokenizes = [
+    [TWETH, WETH],
+    [TUSDC, USDC],
+  ]
+  return config
 }
 
 describe('isKnownToken', () => {

@@ -55,6 +55,9 @@ This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and 
 
    - Manages borrowing/lending functionality
    - Handles collateral configuration and liquidations
+   - The Bank positionId is not the NFT tokenId. `BankPosition` (written on `EnableCollateral`) maps it, and `handleBorrow` / `handleRepay` / `handleSettleBadDebt` go through it
+   - `KittycornDayData.borrowFeesUSD` and `liquidateFeesUSD` are USD (`repayFee` scaled by the token decimals, the liquidation discount by the Aave oracle unit 1e8), while `LiquidatePosition` amounts stay raw
+   - `BorrowAsset.totalBorrowAmount` (`getTotalDebtBalance`) and `LiquidityPosition.borrowAmount` (`getKittycornPosition` + `convertToDebtAmount` where `bankPositionDebtFromChain`) are read from the Bank at every Borrow, Repay and SettleBadDebt, because interest accrues with no event and `Repay.repayAmount` includes it. Between events they are stale by the accrued interest. arbitrum-one keeps the event arithmetic for positions until its Bank is upgraded
 
 ### Changing the base-sepolia Bank (new proxy)
 
@@ -63,7 +66,18 @@ The Bank address lives in two files because the manifest and the mappings are bu
 - `networks.json` → `base-sepolia.KittycornBank` (`address` = the **proxy**, `startBlock` = proxy creation block)
 - `src/utils/chains.ts` → `BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS`
 
-Both hold the Bank proxy `0x421Cb4490c79727EC961c8fD214a98474425BDdE` (startBlock 63766069); history of the previous Bank is intentionally not indexed. When the Bank is redeployed, also update the base-sepolia PositionManager / Migrator and `tokenizes` in `chains.ts` and `PositionManager` in `networks.json`. Refresh `abis/KittycornBank.json` as described in `abis/PROVENANCE.md`.
+Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBlock 66806777); history of the previous Banks is intentionally not indexed.
+
+When the Bank is redeployed, update each of these. `node scripts/verify-base-sepolia-config.mjs` checks the ones marked (checked); The script is read-only. `--config-only` skips the Blockscout lookup, which the ones marked (live) need.
+
+- `networks.json` `KittycornBank` and `src/utils/chains.ts` `BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS` agree (checked), and the `KittycornBank` `startBlock` is the proxy creation block (checked, live).
+- `networks.json` `PositionManager` matches `kittycornPositionManagerAddress` in `chains.ts` (checked), and its `startBlock` is the creation block (checked, live).
+- The base-sepolia Migrator in `chains.ts` (not checked).
+- The pool id in `stablecoinWrappedNativePoolId` and the token order in `stablecoinIsToken0` in `chains.ts` (checked; the pool id must also be a `SetConfigCollateral` pool, checked, live).
+- `tokenizes` in `chains.ts` (checked against the `SetConfigTokenize` events, live).
+- `whitelistTokens` in `chains.ts` (checked only that every tToken in `tokenizes` is listed).
+- `abis/KittycornBank.json`, refreshed as described in `abis/PROVENANCE.md` (not checked).
+- `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. It also subscribes to `SettleBadDebt`, which only the new Bank emits (not checked).
 
 ### Key Mappings
 
@@ -76,7 +90,7 @@ Both hold the Bank proxy `0x421Cb4490c79727EC961c8fD214a98474425BDdE` (startBloc
 1. Events from contracts trigger mapping handlers
 2. Handlers create/update entities defined in `schema.graphql`
 3. Price calculations use wrapped native token pools (e.g., WETH/USDC)
-4. Tokenized assets (tTokens) are mapped to their underlying assets for pricing
+4. Tokenized assets (tTokens) are priced at their underlying times the vault share rate, read by `eth_call` as `convertToAssets(10^(decimals + 12))` divided by the same probe, because `convertToAssets` rounds down and one share of a 6-decimal vault resolves the rate only to 1e-6 (`getTokenizeRate` in `src/utils/pricing.ts`). The tUSDC/tWETH reference pool's price is corrected by both rates before it becomes `ethPriceUSD`. `tokenizeRateFromVault` is false on arbitrum-one, whose older tTokens are not ERC-4626, so they stay 1:1 with no call
 
 ### Supported Networks
 

@@ -6,6 +6,7 @@ import { ERC20SymbolBytes } from '../types/PoolManager/ERC20SymbolBytes'
 import { ADDRESS_ZERO, ZERO_BI } from './constants'
 import { isNullEthValue } from './index'
 import { NativeTokenDetails } from './nativeTokenDetails'
+import { getTokenizeUnderlyingAddress } from './pricing'
 import { getStaticDefinition, StaticTokenDefinition } from './staticTokenDefinition'
 
 export function fetchTokenSymbol(
@@ -119,11 +120,5 @@ export function fetchTokenDecimals(
 }
 
 export function getIsTokenize(tokenAddress: string, tokenizeConfig: Array<string[]>): boolean {
-  let isTokenize = false
-  for (let tokenizeConfigIndex = 0; tokenizeConfigIndex < tokenizeConfig.length; tokenizeConfigIndex++) {
-    if (tokenAddress == tokenizeConfig[tokenizeConfigIndex][0]) {
-      isTokenize = true
-    }
-  }
-  return isTokenize
+  return getTokenizeUnderlyingAddress(tokenAddress, tokenizeConfig) !== null
 }

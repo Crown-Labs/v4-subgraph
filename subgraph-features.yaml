@@ -50,6 +50,7 @@ dataSources:
         - BorrowAsset
         - Token
         - LiquidatePosition
+        - BankPosition
       abis:
         - name: KittycornBank
           file: ./abis/KittycornBank.json
@@ -65,13 +66,20 @@ dataSources:
         - event: LiquidatePosition(indexed uint256,indexed uint256,indexed
             address,address,uint256,uint256,uint256,uint256,uint256)
           handler: handleLiquidatePosition
+        - event: Liquidate(indexed uint256,indexed uint256,indexed
+            address,address,uint256,uint256,uint256,uint256,uint256)
+          handler: handleLiquidate
         - event: SetConfigCollateral(indexed bytes32,bool,uint256,uint256,uint256)
           handler: handleSetConfigCollateral
         - event: EnableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleEnableCollateral
         - event: DisableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleDisableCollateral
+        - event: DelistCollateral(indexed bytes32)
+          handler: handleDelistCollateral
         - event: Repay(indexed uint256,indexed address,uint256,uint256)
           handler: handleRepay
+        - event: SettleBadDebt(indexed uint256,indexed address,uint256,uint256,uint256,uint256)
+          handler: handleSettleBadDebt
         - event: Borrow(indexed uint256,indexed address,uint256)
           handler: handleBorrow

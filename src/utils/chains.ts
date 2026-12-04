@@ -38,6 +38,9 @@ export class SubgraphConfig {
 
   tokenizes: Array<string[]>
 
+  // false where the deployed Tokenize predates ERC-4626 (kittycorn-contracts #80) and has no convertToAssets
+  tokenizeRateFromVault: boolean
+
   // token overrides are used to override RPC calls for the symbol, name, and
   // decimals for tokens. for new chains this is typically empty.
   tokenOverrides: StaticTokenDefinition[]
@@ -64,6 +67,9 @@ export class SubgraphConfig {
   // address of the kittycorn bank contract
   kittycornBankAddress: string
 
+  // read LiquidityPosition.borrowAmount from the Bank's getKittycornPosition and convertToDebtAmount
+  bankPositionDebtFromChain: boolean
+
   // address of the kittycorn position manager contract
   kittycornPositionManagerAddress: string
 
@@ -71,11 +77,7 @@ export class SubgraphConfig {
   kittycornMigratorAddress: string
 }
 
-// base-sepolia KittycornBank: the TransparentUpgradeableProxy (kittycorn-contracts #75), created at block 63766069.
-// Change it together with networks.json["base-sepolia"].KittycornBank (address + startBlock = proxy creation block),
-// which is the only other place it appears.
-// History of the previous (pre-proxy) Bank 0xcc331ec1d6cf4542f9eb988b49249cfa163081dc is intentionally not indexed.
-export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x421cb4490c79727ec961c8fd214a98474425bdde'
+export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x8cf7f40d360a0dba7895365d3a63e16c20991c76'
 
 export function getSubgraphConfig(): SubgraphConfig {
   // Update this value to the corresponding chain you want to deploy
@@ -119,6 +121,7 @@ export function getSubgraphConfig(): SubgraphConfig {
         ['0x43297fbd1306f9fcdf96ee3a27e0113e4295d738', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'], // tUSDC
         ['0x93ee5b16f4dde4566b94488b8d929f39df112f60', '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9'], // tUSDT
       ],
+      tokenizeRateFromVault: false,
       tokenOverrides: [
         {
           address: Address.fromString('0x82af49447d8a07e3bd95bd0d56f35241523fbab1'),
@@ -143,15 +146,18 @@ export function getSubgraphConfig(): SubgraphConfig {
         decimals: BigInt.fromI32(18),
       },
       kittycornBankAddress: '0xf0e778f51865b9c3bcbfe2b59ad19a12d6d1a0fc',
+      // its Bank returns a 5-field KittycornPosition and has no convertToDebtAmount, so the shared ABI cannot decode it
+      bankPositionDebtFromChain: false,
       kittycornPositionManagerAddress: '0x0989f4a52cc70099392b38e3d405e4f515d12630',
       kittycornMigratorAddress: '0xc78c603644b59ccbc869fa36b72ade24c9e04c40',
     }
   } else if (selectedNetwork == BASE_SEPOLIA_NETWORK_NAME) {
     return {
       poolManagerAddress: '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408',
-      // USDC (Circle) / WETH 1% (fee 10000, tickSpacing 200, no hooks), initialized at block 37351689
-      stablecoinWrappedNativePoolId: '0x025d03111ace126acfa746647812b6e921f950821df269826b73ccffebec9814',
-      stablecoinIsToken0: true, // USDC is currency0
+      // Kittycorn tUSDC/tWETH 0.05%, initialized at block 66806918, so ethPriceUSD is 0 before it. Not Circle
+      // USDC/WETH 1% 0x025d0311…9814: that idle testnet pool's price drifted to ~$41k.
+      stablecoinWrappedNativePoolId: '0x9c166e7bbae79b26acd07c42dce316aa68c934de452d84bd70bcea639bc85460',
+      stablecoinIsToken0: true,
       wrappedNativeAddress: '0x4200000000000000000000000000000000000006', // WETH
       minimumNativeLocked: BigDecimal.fromString('0'),
       stablecoinAddresses: [
@@ -165,17 +171,16 @@ export function getSubgraphConfig(): SubgraphConfig {
         '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f', // USDC (Aave testnet)
         '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a', // USDT (Aave testnet)
         '0x4200000000000000000000000000000000000006', // WETH
-        '0x54270025def2f08333cfbb8a68d9a94b6ac20f20', // tWETH
-        '0x9fffc7710fd0df623a4007904516db6b323710a7', // tUSDC
-        '0xaf6adc15309e143de39d3ae8b9ed2f829e9b0bf2', // tUSDT
+        '0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6', // tWETH
+        '0x752b93a7e89ab4b20bfc99b0d914546849a1d67c', // tUSDC
+        '0x097900840f7884055c0a3c33da0eaf0a03d706a2', // tUSDT
       ],
-      // tToken <-> underlying pairs registered on the Bank proxy (SetConfigTokenize at blocks 63766101 / 63766114 /
-      // 63766128; getSupportUnderlyingByTokenize returns these underlyings)
       tokenizes: [
-        ['0x54270025def2f08333cfbb8a68d9a94b6ac20f20', '0x4200000000000000000000000000000000000006'], // tWETH
-        ['0x9fffc7710fd0df623a4007904516db6b323710a7', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
-        ['0xaf6adc15309e143de39d3ae8b9ed2f829e9b0bf2', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
+        ['0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6', '0x4200000000000000000000000000000000000006'], // tWETH
+        ['0x752b93a7e89ab4b20bfc99b0d914546849a1d67c', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
+        ['0x097900840f7884055c0a3c33da0eaf0a03d706a2', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
       ],
+      tokenizeRateFromVault: true,
       tokenOverrides: [],
       poolsToSkip: [],
       restrictPoolsToKnownTokens: true, // Kittycorn-only deployment; see src/utils/poolAllowlist.ts
@@ -187,9 +192,10 @@ export function getSubgraphConfig(): SubgraphConfig {
         decimals: BigInt.fromI32(18),
       },
       kittycornBankAddress: BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS,
+      bankPositionDebtFromChain: true,
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
-      kittycornPositionManagerAddress: '0xd74e9c7d8299a54173db52e9e5d976050196a625',
-      kittycornMigratorAddress: '0x59287241a99b9020edc83788011384cf524697c3',
+      kittycornPositionManagerAddress: '0x8d704704c749c2e3c42a0ffae7c8cb07fd8d3887',
+      kittycornMigratorAddress: '0x1397ff278d7f21f836018fb5853579911e08b2b5',
     }
   } else {
     throw new Error('Unsupported Network')
