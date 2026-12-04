@@ -96,6 +96,7 @@ function assertLiquidationStored(): void {
   assert.fieldEquals('LiquidatePosition', id, 'liquidator', MOCK_EVENT.transaction.from.toHexString())
   assert.fieldEquals('LiquidatePosition', id, 'timestamp', MOCK_EVENT.block.timestamp.toString())
   assert.fieldEquals('Position', TOKEN_ID.toString(), 'isLiquidated', 'true')
+  assert.fieldEquals('Position', TOKEN_ID.toString(), 'isCollateral', 'false')
 
   const dayStart = (MOCK_EVENT.block.timestamp.toI32() / 86400) * 86400
   assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'surplusAmountAccumulate', '95')

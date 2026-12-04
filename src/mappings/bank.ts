@@ -443,6 +443,7 @@ export function handleLiquidatePositionHelper(
   liqPosition.position = position.id
 
   position.isLiquidated = true
+  position.isCollateral = false
   position.liquidatedOwner = liquidation.owner.toHexString()
 
   kittycornDayData.liquidateFeesUSD = kittycornDayData.liquidateFeesUSD.plus(
