@@ -11,6 +11,7 @@ import {
   SettleBadDebt,
 } from '../types/KittycornBank/KittycornBank'
 import {
+  BankPosition,
   BorrowAsset,
   Bundle,
   LiquidatePosition,
@@ -81,8 +82,11 @@ function reduceBorrow(assetId: string, positionId: string, amount: BigInt): void
     borrowAsset.save()
   }
 
+  const tokenId = bankPositionTokenId(positionId)
+  if (tokenId === null) return
+
   // Update borrow amount for the liquidity position
-  const liquidityPosition = LiquidityPosition.load(positionId)
+  const liquidityPosition = LiquidityPosition.load(tokenId)
   if (liquidityPosition !== null) {
     const newBorrowAmount = liquidityPosition.borrowAmount.minus(amount)
     liquidityPosition.borrowAmount = newBorrowAmount.gt(ZERO_BI) ? newBorrowAmount : ZERO_BI
@@ -102,8 +106,11 @@ export function handleBorrow(event: Borrow): void {
     borrowAsset.save()
   }
 
+  const tokenId = bankPositionTokenId(positionId)
+  if (tokenId === null) return
+
   // Update borrow amount for the liquidity position
-  const liquidityPosition = LiquidityPosition.load(positionId)
+  const liquidityPosition = LiquidityPosition.load(tokenId)
   if (liquidityPosition !== null) {
     liquidityPosition.borrowToken = assetId
     liquidityPosition.borrowAmount = liquidityPosition.borrowAmount.plus(borrowAmount)
@@ -111,9 +118,31 @@ export function handleBorrow(event: Borrow): void {
   }
 }
 
+// Borrow, Repay and SettleBadDebt carry only the Bank positionId, which is not the NFT tokenId.
+function bankPositionTokenId(positionId: string): string | null {
+  const bankPosition = BankPosition.load(positionId)
+  if (bankPosition === null) {
+    log.warning('bankPositionTokenId: no BankPosition for positionId {}', [positionId])
+    return null
+  }
+  return bankPosition.tokenId.toString()
+}
+
 function handleCollateralEnableDisable(event: EnableCollateral, isCollateral: boolean): void {
   const tokenId = event.params.tokenId.toString()
   const position = Position.load(tokenId)
+
+  if (isCollateral) {
+    const bankPosition = new BankPosition(event.params.positionId.toString())
+    bankPosition.positionId = event.params.positionId
+    bankPosition.tokenId = event.params.tokenId
+    bankPosition.owner = event.params.owner.toHexString()
+    if (position !== null) {
+      bankPosition.position = position.id
+    }
+    bankPosition.save()
+  }
+
   if (position === null) {
     log.error('handleCollateralEnableDisable: position not found for tokenId {}', [tokenId])
     return

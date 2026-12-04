@@ -50,6 +50,7 @@ dataSources:
         - BorrowAsset
         - Token
         - LiquidatePosition
+        - BankPosition
       abis:
         - name: KittycornBank
           file: ./abis/KittycornBank.json

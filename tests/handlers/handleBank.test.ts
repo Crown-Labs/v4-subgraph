@@ -1,11 +1,11 @@
-import { Address, BigInt, Bytes, ethereum } from '@graphprotocol/graph-ts'
+import { Address, BigInt, Bytes, ethereum, store } from '@graphprotocol/graph-ts'
 import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, test } from 'matchstick-as'
 
-import { handleBorrow, handleRepay } from '../../src/mappings/bank'
+import { handleBorrow, handleEnableCollateral, handleRepay } from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
-import { Borrow, Repay } from '../../src/types/KittycornBank/KittycornBank'
+import { Borrow, EnableCollateral, Repay } from '../../src/types/KittycornBank/KittycornBank'
 import { ModifyLiquidity } from '../../src/types/PoolManager/PoolManager'
-import { BorrowAsset, Bundle, LiquidityPosition, Pool, Token } from '../../src/types/schema'
+import { BankPosition, BorrowAsset, Bundle, LiquidityPosition, Pool, Position, Token } from '../../src/types/schema'
 import { ZERO_BD, ZERO_BI } from '../../src/utils/constants'
 import { TickMath } from '../../src/utils/liquidityMath/tickMath'
 import {
@@ -27,6 +27,46 @@ import {
 const USDT_ADDRESS = '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9'
 
 const id = Bytes.fromHexString(USDC_WETH_POOL_ID) as Bytes
+
+// A real arbitrum-one pair: the Bank allocates its own positionId, which is not the NFT tokenId.
+const BANK_POSITION_ID = '9'
+const TOKEN_ID = '75'
+const OWNER = '0xa11ce00000000000000000000000000000000001'
+
+function createEnableCollateralEvent(positionId: BigInt, tokenId: BigInt, owner: Address): EnableCollateral {
+  return new EnableCollateral(
+    MOCK_EVENT.address,
+    MOCK_EVENT.logIndex,
+    MOCK_EVENT.transactionLogIndex,
+    MOCK_EVENT.logType,
+    MOCK_EVENT.block,
+    MOCK_EVENT.transaction,
+    [
+      new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(positionId)),
+      new ethereum.EventParam('tokenId', ethereum.Value.fromUnsignedBigInt(tokenId)),
+      new ethereum.EventParam('owner', ethereum.Value.fromAddress(owner)),
+    ],
+    MOCK_EVENT.receipt,
+  )
+}
+
+function enableCollateral(positionId: string, tokenId: string): void {
+  handleEnableCollateral(
+    createEnableCollateralEvent(BigInt.fromString(positionId), BigInt.fromString(tokenId), Address.fromString(OWNER)),
+  )
+}
+
+function setupPosition(tokenId: string): void {
+  const position = new Position(tokenId)
+  position.tokenId = BigInt.fromString(tokenId)
+  position.owner = OWNER
+  position.origin = OWNER
+  position.createdAtTimestamp = ZERO_BI
+  position.isLiquidated = false
+  position.isCollateral = false
+  position.isMigrated = false
+  position.save()
+}
 
 function createBorrowEvent(positionId: BigInt, ulToken: Address, borrowAmount: BigInt): Borrow {
   return new Borrow(
@@ -65,9 +105,8 @@ function createRepayEvent(positionId: BigInt, ulToken: Address, repayAmount: Big
 
 function setupLiquidityPosition(tokenId: string): void {
   const kittycornPMAddress = Address.fromString(KITTYCORN_POSITION_MANAGER_ADDRESS)
-  const salt = Bytes.fromHexString(
-    '0x000000000000000000000000000000000000000000000000000000000000000' + tokenId,
-  ) as Bytes
+  const tokenIdHex = BigInt.fromString(tokenId).toHexString().slice(2)
+  const salt = Bytes.fromHexString('0x' + '0'.repeat(64 - tokenIdHex.length) + tokenIdHex) as Bytes
 
   const event = new ModifyLiquidity(
     MOCK_EVENT.address,
@@ -151,6 +190,8 @@ describe('handleBorrow', () => {
 
     setupUSDTToken()
     setupBorrowAsset(USDT_ADDRESS)
+    setupPosition(TOKEN_ID)
+    enableCollateral(BANK_POSITION_ID, TOKEN_ID)
   })
 
   afterEach(() => {
@@ -159,39 +200,39 @@ describe('handleBorrow', () => {
   })
 
   test('success - handleBorrow sets borrowToken and borrowAmount on LiquidityPosition', () => {
-    const positionId = '9'
-
     // Create LiquidityPosition via ModifyLiquidity
-    setupLiquidityPosition(positionId)
+    setupLiquidityPosition(TOKEN_ID)
 
     // Verify initial state - borrowToken is null, borrowAmount is zero
-    const initialPosition = LiquidityPosition.load(positionId)!
+    const initialPosition = LiquidityPosition.load(TOKEN_ID)!
     assert.assertNotNull(initialPosition)
     assert.assertNull(initialPosition.borrowToken)
     assert.bigIntEquals(ZERO_BI, initialPosition.borrowAmount)
 
     // Create Borrow event (1 USDT = 1000000 with 6 decimals)
     const borrowAmount = BigInt.fromString('1000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    const borrowEvent = createBorrowEvent(
+      BigInt.fromString(BANK_POSITION_ID),
+      Address.fromString(USDT_ADDRESS),
+      borrowAmount,
+    )
 
     handleBorrow(borrowEvent)
 
     // Verify borrowToken references Token entity and borrowAmount is set
-    assertObjectMatches('LiquidityPosition', positionId, [
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [
       ['borrowToken', USDT_ADDRESS],
       ['borrowAmount', borrowAmount.toString()],
     ])
   })
 
   test('success - handleBorrow accumulates borrowAmount on multiple borrows', () => {
-    const positionId = '9'
-
-    setupLiquidityPosition(positionId)
+    setupLiquidityPosition(TOKEN_ID)
 
     // First borrow: 1 USDT
     const borrowAmount1 = BigInt.fromString('1000000')
     const borrowEvent1 = createBorrowEvent(
-      BigInt.fromString(positionId),
+      BigInt.fromString(BANK_POSITION_ID),
       Address.fromString(USDT_ADDRESS),
       borrowAmount1,
     )
@@ -200,7 +241,7 @@ describe('handleBorrow', () => {
     // Second borrow: 2 USDT
     const borrowAmount2 = BigInt.fromString('2000000')
     const borrowEvent2 = createBorrowEvent(
-      BigInt.fromString(positionId),
+      BigInt.fromString(BANK_POSITION_ID),
       Address.fromString(USDT_ADDRESS),
       borrowAmount2,
     )
@@ -208,34 +249,75 @@ describe('handleBorrow', () => {
 
     // Verify borrowAmount is accumulated
     const expectedTotal = borrowAmount1.plus(borrowAmount2)
-    assertObjectMatches('LiquidityPosition', positionId, [
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [
       ['borrowToken', USDT_ADDRESS],
       ['borrowAmount', expectedTotal.toString()],
     ])
   })
 
   test('success - handleBorrow updates BorrowAsset totalBorrowAmount', () => {
-    const positionId = '9'
-
-    setupLiquidityPosition(positionId)
+    setupLiquidityPosition(TOKEN_ID)
 
     const borrowAmount = BigInt.fromString('1000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    const borrowEvent = createBorrowEvent(
+      BigInt.fromString(BANK_POSITION_ID),
+      Address.fromString(USDT_ADDRESS),
+      borrowAmount,
+    )
     handleBorrow(borrowEvent)
 
     assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', borrowAmount.toString()]])
   })
 
-  test('success - handleBorrow does nothing if LiquidityPosition does not exist', () => {
-    const positionId = '999'
+  test('success - handleBorrow without a BankPosition updates the asset total and no LiquidityPosition', () => {
+    store.remove('BankPosition', BANK_POSITION_ID)
+    // a LiquidityPosition whose tokenId equals the Bank positionId must not be hit by a positionId fallback
+    setupLiquidityPosition(BANK_POSITION_ID)
+    setupLiquidityPosition(TOKEN_ID)
 
     const borrowAmount = BigInt.fromString('1000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    handleBorrow(createBorrowEvent(BigInt.fromString(BANK_POSITION_ID), Address.fromString(USDT_ADDRESS), borrowAmount))
 
-    handleBorrow(borrowEvent)
+    assertObjectMatches('BorrowAsset', USDT_ADDRESS, [['totalBorrowAmount', borrowAmount.toString()]])
+    assertObjectMatches('LiquidityPosition', BANK_POSITION_ID, [['borrowAmount', '0']])
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
+  })
+})
 
-    const position = LiquidityPosition.load(positionId)
-    assert.assertNull(position)
+describe('handleEnableCollateral', () => {
+  afterEach(() => {
+    clearStore()
+  })
+
+  test('maps the Bank positionId to the NFT tokenId and links the Position', () => {
+    setupPosition(TOKEN_ID)
+
+    enableCollateral(BANK_POSITION_ID, TOKEN_ID)
+
+    assertObjectMatches('BankPosition', BANK_POSITION_ID, [
+      ['positionId', BANK_POSITION_ID],
+      ['tokenId', TOKEN_ID],
+      ['owner', OWNER],
+      ['position', TOKEN_ID],
+    ])
+    assertObjectMatches('Position', TOKEN_ID, [['isCollateral', 'true']])
+  })
+
+  test('still maps the positionId when the Position entity does not exist', () => {
+    enableCollateral(BANK_POSITION_ID, TOKEN_ID)
+
+    const bankPosition = BankPosition.load(BANK_POSITION_ID)!
+    assert.bigIntEquals(BigInt.fromString(TOKEN_ID), bankPosition.tokenId)
+    assert.assertNull(bankPosition.position)
+    assert.entityCount('Position', 0)
+  })
+
+  test('a re-enable with a new positionId keeps the earlier mapping', () => {
+    enableCollateral(BANK_POSITION_ID, TOKEN_ID)
+    enableCollateral('10', TOKEN_ID)
+
+    assertObjectMatches('BankPosition', BANK_POSITION_ID, [['tokenId', TOKEN_ID]])
+    assertObjectMatches('BankPosition', '10', [['tokenId', TOKEN_ID]])
   })
 })
 
@@ -258,6 +340,8 @@ describe('handleRepay', () => {
 
     setupUSDTToken()
     setupBorrowAsset(USDT_ADDRESS)
+    setupPosition(TOKEN_ID)
+    enableCollateral(BANK_POSITION_ID, TOKEN_ID)
   })
 
   afterEach(() => {
@@ -266,20 +350,22 @@ describe('handleRepay', () => {
   })
 
   test('success - handleRepay decreases borrowAmount on LiquidityPosition', () => {
-    const positionId = '9'
-
-    setupLiquidityPosition(positionId)
+    setupLiquidityPosition(TOKEN_ID)
 
     // Borrow 5 USDT
     const borrowAmount = BigInt.fromString('5000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    const borrowEvent = createBorrowEvent(
+      BigInt.fromString(BANK_POSITION_ID),
+      Address.fromString(USDT_ADDRESS),
+      borrowAmount,
+    )
     handleBorrow(borrowEvent)
 
     // Repay 2 USDT
     const repayAmount = BigInt.fromString('2000000')
     const repayFee = BigInt.fromString('1000')
     const repayEvent = createRepayEvent(
-      BigInt.fromString(positionId),
+      BigInt.fromString(BANK_POSITION_ID),
       Address.fromString(USDT_ADDRESS),
       repayAmount,
       repayFee,
@@ -287,24 +373,26 @@ describe('handleRepay', () => {
     handleRepay(repayEvent)
 
     const expectedRemaining = borrowAmount.minus(repayAmount)
-    assertObjectMatches('LiquidityPosition', positionId, [['borrowAmount', expectedRemaining.toString()]])
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', expectedRemaining.toString()]])
   })
 
   test('success - handleRepay decreases BorrowAsset totalBorrowAmount', () => {
-    const positionId = '9'
-
-    setupLiquidityPosition(positionId)
+    setupLiquidityPosition(TOKEN_ID)
 
     // Borrow 5 USDT
     const borrowAmount = BigInt.fromString('5000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    const borrowEvent = createBorrowEvent(
+      BigInt.fromString(BANK_POSITION_ID),
+      Address.fromString(USDT_ADDRESS),
+      borrowAmount,
+    )
     handleBorrow(borrowEvent)
 
     // Repay 2 USDT
     const repayAmount = BigInt.fromString('2000000')
     const repayFee = BigInt.fromString('1000')
     const repayEvent = createRepayEvent(
-      BigInt.fromString(positionId),
+      BigInt.fromString(BANK_POSITION_ID),
       Address.fromString(USDT_ADDRESS),
       repayAmount,
       repayFee,
@@ -316,53 +404,57 @@ describe('handleRepay', () => {
   })
 
   test('success - handleRepay to zero clears borrowAmount', () => {
-    const positionId = '9'
-
-    setupLiquidityPosition(positionId)
+    setupLiquidityPosition(TOKEN_ID)
 
     // Borrow 1 USDT
     const borrowAmount = BigInt.fromString('1000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    const borrowEvent = createBorrowEvent(
+      BigInt.fromString(BANK_POSITION_ID),
+      Address.fromString(USDT_ADDRESS),
+      borrowAmount,
+    )
     handleBorrow(borrowEvent)
 
     // Repay full amount
     const repayFee = BigInt.fromString('1000')
     const repayEvent = createRepayEvent(
-      BigInt.fromString(positionId),
+      BigInt.fromString(BANK_POSITION_ID),
       Address.fromString(USDT_ADDRESS),
       borrowAmount,
       repayFee,
     )
     handleRepay(repayEvent)
 
-    assertObjectMatches('LiquidityPosition', positionId, [['borrowAmount', '0']])
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
   })
 
   // Test with real data from arbiscan tx:
   // Borrow: https://arbiscan.io/tx/0x85952bb24c2a5339c919b3bcbb168d73e9cf5a2340434def56dd6b3ef2dd7907#eventlog
   // Repay: https://arbiscan.io/tx/0x9b86ae8dd30b3fe592af833621f288a8aa2d0498ecfc782f5b6d9d776ae5e744#eventlog
   test('success - handleRepay clamps to zero when repayAmount exceeds borrowAmount (real arbiscan data)', () => {
-    const positionId = '9'
+    setupLiquidityPosition(TOKEN_ID)
 
-    setupLiquidityPosition(positionId)
-
-    // Real Borrow event data: positionId=9, ulToken=USDT, borrowAmount=1000000
+    // Real Borrow event data: positionId=9, tokenId=75, ulToken=USDT, borrowAmount=1000000
     const borrowAmount = BigInt.fromString('1000000')
-    const borrowEvent = createBorrowEvent(BigInt.fromString(positionId), Address.fromString(USDT_ADDRESS), borrowAmount)
+    const borrowEvent = createBorrowEvent(
+      BigInt.fromString(BANK_POSITION_ID),
+      Address.fromString(USDT_ADDRESS),
+      borrowAmount,
+    )
     handleBorrow(borrowEvent)
 
     // Verify after borrow
-    assertObjectMatches('LiquidityPosition', positionId, [
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [
       ['borrowToken', USDT_ADDRESS],
       ['borrowAmount', '1000000'],
     ])
 
-    // Real Repay event data: positionId=9, ulToken=USDT, repayAmount=1000012, repayFee=4
+    // Real Repay event data: positionId=9, tokenId=75, ulToken=USDT, repayAmount=1000012, repayFee=4
     // repayAmount (1000012) > borrowAmount (1000000) due to accrued interest
     const repayAmount = BigInt.fromString('1000012')
     const repayFee = BigInt.fromString('4')
     const repayEvent = createRepayEvent(
-      BigInt.fromString(positionId),
+      BigInt.fromString(BANK_POSITION_ID),
       Address.fromString(USDT_ADDRESS),
       repayAmount,
       repayFee,
@@ -370,6 +462,6 @@ describe('handleRepay', () => {
     handleRepay(repayEvent)
 
     // borrowAmount should be clamped to 0 (not negative -12)
-    assertObjectMatches('LiquidityPosition', positionId, [['borrowAmount', '0']])
+    assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '0']])
   })
 })
