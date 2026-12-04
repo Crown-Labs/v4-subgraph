@@ -55,6 +55,8 @@ This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and 
 
    - Manages borrowing/lending functionality
    - Handles collateral configuration and liquidations
+   - The Bank positionId is not the NFT tokenId. `BankPosition` (written on `EnableCollateral`) maps it, and `handleBorrow` / `handleRepay` / `handleSettleBadDebt` go through it
+   - `KittycornDayData.borrowFeesUSD` and `liquidateFeesUSD` are USD (`repayFee` scaled by the token decimals, the liquidation discount by the Aave oracle unit 1e8), while `LiquidatePosition` amounts stay raw
 
 ### Changing the base-sepolia Bank (new proxy)
 
