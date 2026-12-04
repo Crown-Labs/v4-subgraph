@@ -35,7 +35,8 @@ const USDC_DECIMALS = 6
 const LIQUIDATE_PRICE = 1000000
 const POSITION_VALUE = 1000
 const LIQUIDATE_REPAY_AMOUNT = 900
-const DISCOUNT_VALUE = 5
+// 1.5 USD in Aave oracle base-currency units (1e8)
+const DISCOUNT_VALUE = 150000000
 const EXPECTED_REPAY_VALUE = BigInt.fromI32(LIQUIDATE_REPAY_AMOUNT)
   .times(BigInt.fromI32(LIQUIDATE_PRICE))
   .div(BigInt.fromI32(10).pow(USDC_DECIMALS as u8))
@@ -99,6 +100,7 @@ function assertLiquidationStored(): void {
   const dayStart = (MOCK_EVENT.block.timestamp.toI32() / 86400) * 86400
   assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'surplusAmountAccumulate', '95')
   assert.fieldEquals('LiquidatePositionDaily', dayStart.toString(), 'totalCount', '1')
+  assert.fieldEquals('KittycornDayData', (dayStart / 86400).toString(), 'liquidateFeesUSD', '1.5')
 }
 
 describe('handleLiquidatePosition', () => {

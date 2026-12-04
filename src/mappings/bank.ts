@@ -1,4 +1,4 @@
-import { Address, BigDecimal, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
+import { Address, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
 import {
   Borrow,
@@ -24,7 +24,7 @@ import {
 } from '../types/schema'
 import { exponentToBigDecimal, loadKittycornPositionManager } from '../utils'
 import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
-import { ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
+import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
 import { fetchTokenDecimals, fetchTokenName, fetchTokenSymbol, fetchTokenTotalSupply } from '../utils/token'
 
@@ -432,7 +432,7 @@ export function handleLiquidatePositionHelper(
   position.liquidatedOwner = liquidation.owner.toHexString()
 
   kittycornDayData.liquidateFeesUSD = kittycornDayData.liquidateFeesUSD.plus(
-    BigDecimal.fromString(liquidation.discountValue.toString()),
+    liquidation.discountValue.toBigDecimal().div(AAVE_ORACLE_BASE_CURRENCY_UNIT),
   )
 
   const timestamp = liquidation.block.timestamp.toI32()
