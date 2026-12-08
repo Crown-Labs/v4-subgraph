@@ -28,7 +28,7 @@ import {
 import { exponentToBigDecimal, loadKittycornPositionManager } from '../utils'
 import { addBankHeldPosition, removeBankHeldPosition, revalueBankHeldPosition } from '../utils/bankHeldPositions'
 import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
-import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
+import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BD, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
 import { registerKittycornPool, sumKittycornTotals } from '../utils/kittycornTotals'
 import { fetchTokenDecimals, fetchTokenName, fetchTokenSymbol, fetchTokenTotalSupply } from '../utils/token'
@@ -328,7 +328,8 @@ export function handleConfigBorrowTokenHelper(
     }
 
     token.decimals = decimals
-    token.derivedETH = ZERO_BD
+    // handleRepay prices repayFee with derivedETH, and a WETH borrow token may have no indexed pool to set it
+    token.derivedETH = assetId == subgraphConfig.wrappedNativeAddress ? ONE_BD : ZERO_BD
     token.volume = ZERO_BD
     token.volumeUSD = ZERO_BD
     token.feesUSD = ZERO_BD

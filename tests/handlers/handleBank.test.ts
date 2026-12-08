@@ -13,12 +13,13 @@ import {
 import {
   handleBorrow,
   handleBorrowHelper,
+  handleConfigBorrowTokenHelper,
   handleEnableCollateral,
   handleRepay,
   handleRepayHelper,
 } from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
-import { Borrow, EnableCollateral, Repay } from '../../src/types/KittycornBank/KittycornBank'
+import { Borrow, EnableCollateral, Repay, SetConfigBorrowToken } from '../../src/types/KittycornBank/KittycornBank'
 import { ModifyLiquidity } from '../../src/types/PoolManager/PoolManager'
 import { BankPosition, BorrowAsset, Bundle, LiquidityPosition, Pool, Position, Token } from '../../src/types/schema'
 import { SubgraphConfig } from '../../src/utils/chains'
@@ -704,5 +705,85 @@ describe('handleRepay', () => {
     handleBorrowHelper(usdtBorrow('1000'), testConfig())
 
     assertObjectMatches('LiquidityPosition', TOKEN_ID, [['borrowAmount', '1000']])
+  })
+})
+
+// A borrow token is often first seen on SetConfigBorrowToken, before any pool of it is indexed
+const NEW_BORROW_TOKEN = '0x00000000000000000000000000000000000000b7'
+
+function mockErc20(address: string, symbol: string, decimals: i32): void {
+  const token = Address.fromString(address)
+  createMockedFunction(token, 'symbol', 'symbol():(string)').returns([ethereum.Value.fromString(symbol)])
+  createMockedFunction(token, 'name', 'name():(string)').returns([ethereum.Value.fromString(symbol)])
+  createMockedFunction(token, 'totalSupply', 'totalSupply():(uint256)').returns([
+    ethereum.Value.fromUnsignedBigInt(BigInt.fromString('1000000')),
+  ])
+  createMockedFunction(token, 'decimals', 'decimals():(uint32)').returns([
+    ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(decimals)),
+  ])
+}
+
+function configBorrowToken(ulToken: string, config: SubgraphConfig): void {
+  handleConfigBorrowTokenHelper(
+    new SetConfigBorrowToken(
+      MOCK_EVENT.address,
+      MOCK_EVENT.logIndex,
+      MOCK_EVENT.transactionLogIndex,
+      MOCK_EVENT.logType,
+      MOCK_EVENT.block,
+      MOCK_EVENT.transaction,
+      [
+        new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(Address.fromString(ulToken))),
+        new ethereum.EventParam('allowBorrow', ethereum.Value.fromBoolean(true)),
+        new ethereum.EventParam('borrowFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(10))),
+      ],
+      MOCK_EVENT.receipt,
+    ),
+    config,
+  )
+}
+
+describe('handleConfigBorrowToken', () => {
+  beforeEach(() => {
+    dataSourceMock.setNetwork(TEST_NETWORK)
+    const bundle = new Bundle('1')
+    bundle.ethPriceUSD = TEST_ETH_PRICE_USD
+    bundle.save()
+  })
+
+  afterEach(() => {
+    clearStore()
+    dataSourceMock.resetValues()
+  })
+
+  test('a wrapped-native borrow token is created at 1 ETH, so its repay fees are priced', () => {
+    // no WETH pool is indexed: the Token is first created here
+    const config = testConfig()
+    config.wrappedNativeAddress = NEW_BORROW_TOKEN
+    mockErc20(NEW_BORROW_TOKEN, 'WETH', 18)
+    configBorrowToken(NEW_BORROW_TOKEN, config)
+
+    assertObjectMatches('Token', NEW_BORROW_TOKEN, [['derivedETH', '1']])
+
+    // 0.001 WETH of repay fee at $2000
+    mockTotalDebt(NEW_BORROW_TOKEN, ZERO_BI)
+    handleRepayHelper(
+      createRepayEvent(
+        BigInt.fromString(BANK_POSITION_ID),
+        Address.fromString(NEW_BORROW_TOKEN),
+        BigInt.fromString('1000000000000000000'),
+        BigInt.fromString('1000000000000000'),
+      ),
+      config,
+    )
+    const dayId = (MOCK_EVENT.block.timestamp.toI32() / 86400).toString()
+    assert.fieldEquals('KittycornDayData', dayId, 'borrowFeesUSD', '2')
+  })
+
+  test('any other new borrow token starts at 0 ETH until a pool prices it', () => {
+    mockErc20(NEW_BORROW_TOKEN, 'XYZ', 18)
+    configBorrowToken(NEW_BORROW_TOKEN, testConfig())
+
+    assertObjectMatches('Token', NEW_BORROW_TOKEN, [['derivedETH', '0']])
   })
 })
