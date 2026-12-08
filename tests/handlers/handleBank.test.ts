@@ -386,8 +386,13 @@ describe('handleBorrow', () => {
 })
 
 describe('handleEnableCollateral', () => {
+  beforeEach(() => {
+    dataSourceMock.setNetwork(TEST_NETWORK)
+  })
+
   afterEach(() => {
     clearStore()
+    dataSourceMock.resetValues()
   })
 
   test('maps the Bank positionId to the NFT tokenId and links the Position', () => {

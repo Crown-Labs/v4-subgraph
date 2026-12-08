@@ -58,9 +58,12 @@ dataSources:
         - Position
         - KittycornDayData
         - KittycornPositionManager
+        - BankHeldPosition
       abis:
         - name: PositionManager
           file: ./abis/PositionManager.json
+        - name: KittycornBank
+          file: ./abis/KittycornBank.json
       blockHandlers:
         - handler: handleKittycornDailySnapshot
           filter:
@@ -91,6 +94,7 @@ dataSources:
         - Token
         - LiquidatePosition
         - BankPosition
+        - BankHeldPosition
       abis:
         - name: KittycornBank
           file: ./abis/KittycornBank.json

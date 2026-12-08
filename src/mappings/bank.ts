@@ -25,6 +25,7 @@ import {
   Token,
 } from '../types/schema'
 import { exponentToBigDecimal, loadKittycornPositionManager } from '../utils'
+import { addBankHeldPosition, removeBankHeldPosition } from '../utils/bankHeldPositions'
 import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
 import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
@@ -214,7 +215,17 @@ function bankPositionTokenId(positionId: string): string | null {
   return bankPosition.tokenId.toString()
 }
 
-function handleCollateralEnableDisable(event: EnableCollateral, isCollateral: boolean): void {
+export function handleCollateralEnableDisable(
+  event: EnableCollateral,
+  isCollateral: boolean,
+  subgraphConfig: SubgraphConfig = getSubgraphConfig(),
+): void {
+  if (isCollateral) {
+    addBankHeldPosition(event.params.tokenId, event.params.positionId, event.block, subgraphConfig)
+  } else {
+    removeBankHeldPosition(event.params.tokenId, event.block, subgraphConfig)
+  }
+
   const tokenId = event.params.tokenId.toString()
   const position = Position.load(tokenId)
 
@@ -390,6 +401,8 @@ export function handleLiquidatePositionHelper(
   liquidation: LiquidationFields,
   subgraphConfig: SubgraphConfig = getSubgraphConfig(),
 ): void {
+  removeBankHeldPosition(liquidation.tokenId, liquidation.block, subgraphConfig)
+
   // concat tokenId and positionId
   const tokenId = liquidation.tokenId.toString()
   const positionId = liquidation.positionId.toString()
