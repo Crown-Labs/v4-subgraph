@@ -588,8 +588,8 @@ type BankHeldPosition @entity {
   # Bank positionId
   positionId: BigInt!
   position: Position
-  # last successful getPositionValue in USD (the Bank returns Aave oracle base-currency units, 8 decimals). A reverted
-  # call keeps the previous value.
+  # last successful getPositionValue in USD (the Bank returns Aave oracle base-currency units, 8 decimals): the LP
+  # principal at oracle prices, excluding margin and uncollected fees. A reverted call keeps the previous value.
   valueUSD: BigDecimal!
   valuedAtBlock: BigInt!
 }
@@ -615,15 +615,20 @@ type KittycornPositionManager @entity {
   totalVolumeUSD: BigDecimal!
   # total swap fees all time in USD
   totalFeesUSD: BigDecimal!
-  # TVL derived in USD
+  # summed TVL of the kittycornPools flagged isKittycornLiquidity, at current token prices
   totalValueLockedETH: BigDecimal!
   totalValueLockedUSD: BigDecimal!
-  # summed TVL of every collateral-enabled pool, not what the Bank holds (see bankCollateralUSD)
+  # summed TVL of the kittycornPools configured as collateral, not what the Bank holds (see bankCollateralUSD)
   totalCollateralETH: BigDecimal!
   totalCollateralUSD: BigDecimal!
-  # positions the Bank holds now, revalued with getPositionValue at every daily snapshot poll
+  # every pool flagged isKittycornLiquidity or configured with SetConfigCollateral. The two totals above are summed
+  # over it, and every pool in it is revalued at current prices when ethPriceUSD moves and at each daily snapshot poll
+  kittycornPools: [Pool!]!
+  # positions the Bank holds now, revalued with getPositionValue at every daily snapshot poll and on each
+  # IncreasePositionLiquidity / DecreasePositionLiquidity
   bankHeldPositions: [BankHeldPosition!]!
-  # sum of BankHeldPosition.valueUSD: the Bank's collateral, which is also everything it supplies
+  # sum of BankHeldPosition.valueUSD: the LP principal value of the positions the Bank holds, per getPositionValue,
+  # excluding their margin and uncollected fees
   bankCollateralUSD: BigDecimal!
 }
 
@@ -646,7 +651,8 @@ type KittycornDayData @entity {
   tvlUSD: BigDecimal!
   # summed TVL of every collateral-enabled pool, in USD
   collateralUSD: BigDecimal!
-  # KittycornPositionManager.bankCollateralUSD at the day's last update
+  # KittycornPositionManager.bankCollateralUSD at the day's last update: the LP principal value of Bank-held positions
+  # per getPositionValue, excluding margin and uncollected fees
   bankCollateralUSD: BigDecimal!
 }
 

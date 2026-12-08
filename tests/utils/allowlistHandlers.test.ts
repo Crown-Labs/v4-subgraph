@@ -14,6 +14,7 @@ import {
   createUnderlyingUsdc,
   initializePool,
   initializeReferencePool,
+  initializeTwethTusdcPool,
   mockBaseSepoliaTokens,
   mockErc20,
   modifyLiquidity,
@@ -164,6 +165,7 @@ describe('tokenize derivedETH refresh (base-sepolia config)', () => {
 
   test('a reference pool swap refreshes every stablecoin Token, not only the two in that pool (the observed $2.09 USDC bug)', () => {
     initializeReferencePool()
+    initializeTwethTusdcPool()
     const ethPrice1 = Bundle.load('1')!.ethPriceUSD
     // Aave USDC was last priced when ETH was at ethPrice1 and no pool holding it is ever touched again
     createUnderlyingUsdc(safeDiv(ONE_BD, ethPrice1))
@@ -177,7 +179,7 @@ describe('tokenize derivedETH refresh (base-sepolia config)', () => {
     assert.assertTrue(ethPrice2.notEqual(ethPrice1), 'test setup: the reference pool swap must move ethPriceUSD')
     const expected = safeDiv(ONE_BD, ethPrice2)
     assert.fieldEquals('Token', AAVE_USDC_ADDRESS, 'derivedETH', expected.toString())
-    // tUSDC sits in the reference pool itself and is repriced from the post-swap ethPriceUSD in the same event
+    // tUSDC is outside the reference pool and is repriced from the post-swap ethPriceUSD in the same event
     assert.fieldEquals('Token', TUSDC_ADDRESS, 'derivedETH', expected.toString())
     assert.fieldEquals(
       'Token',

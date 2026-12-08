@@ -264,6 +264,32 @@ export function refreshStablecoinDerivedETH(
   }
 }
 
+/**
+ * A tokenize token's derivedETH is its underlying's times the vault rate, and a stablecoin underlying's derivedETH is
+ * 1 / ethPriceUSD, but only events in the tToken's own pools rewrite it. A tToken outside the price pool (on base-sepolia
+ * every tToken) then shows rate * ethNow / ethAtItsLastEvent in USD (observed: ~$1.05 after +5% ETH). Call this with
+ * refreshStablecoinDerivedETH whenever ethPriceUSD changes: one convertToAssets call per tToken where
+ * tokenizeRateFromVault. Tokens in `skip` are the ones the caller holds and saves itself. Returns the ids it repriced.
+ */
+export function refreshTokenizeDerivedETH(config: SubgraphConfig, ethPriceUSD: BigDecimal, skip: string[]): string[] {
+  const refreshed: string[] = []
+  for (let i = 0; i < config.tokenizes.length; i++) {
+    const address = config.tokenizes[i][0].toLowerCase()
+    if (skip.includes(address)) {
+      continue
+    }
+    const token = Token.load(address)
+    if (token === null) {
+      continue
+    }
+    applyTokenizeDerivedETH(token, config)
+    token.totalValueLockedUSD = token.totalValueLocked.times(token.derivedETH).times(ethPriceUSD)
+    token.save()
+    refreshed.push(address)
+  }
+  return refreshed
+}
+
 /** Lowercase underlying address for a tokenize token, or null when the address is not a tokenize token. */
 export function getTokenizeUnderlyingAddress(tokenizeAddress: string, tokenizeConfig: Array<string[]>): string | null {
   const tokenizeAddressLower = tokenizeAddress.toLowerCase()
