@@ -21,6 +21,7 @@ import {
   getNativePriceInUSD,
   getTrackedAmountUSD,
   refreshStablecoinDerivedETH,
+  refreshTokenizeDerivedETH,
   sqrtPriceX96ToTokenPrices,
 } from '../utils/pricing'
 import { getIsTokenize } from '../utils/token'
@@ -150,10 +151,13 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
 
     bundle.save()
 
+    // tTokens outside this pool that refreshTokenizeDerivedETH already repriced and saved
+    let repriced: string[] = []
     // ethPriceUSD only moves on swaps in the stablecoin / wrapped-native pool; keep every other stablecoin
     // at 1 / ethPriceUSD too, since nothing else rewrites them while their own pools are idle
     if (pool.id == stablecoinWrappedNativePoolId) {
       refreshStablecoinDerivedETH(stablecoinAddresses, bundle.ethPriceUSD, [token0.id, token1.id])
+      repriced = refreshTokenizeDerivedETH(subgraphConfig, bundle.ethPriceUSD, [token0.id, token1.id])
       // when the pricing pool is a tokenize pool (base-sepolia tWETH/tUSDC), the tokenize derivedETH set above
       // came from the pre-swap ethPriceUSD; recompute it so this pool's TVL uses the price the swap just set
       applyTokenizeDerivedETH(token0, subgraphConfig)
@@ -197,7 +201,9 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
     }
     // a new ethPriceUSD reprices every stablecoin pool too, whose stored TVL is from its own last event
     if (pool.id == stablecoinWrappedNativePoolId) {
-      revalueKittycornPools(subgraphConfig, [token0.id, token1.id])
+      repriced.push(token0.id)
+      repriced.push(token1.id)
+      revalueKittycornPools(subgraphConfig, repriced)
     }
 
     // create Swap event only for Kittycorn pools
