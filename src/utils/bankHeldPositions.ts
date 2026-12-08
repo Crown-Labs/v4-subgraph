@@ -60,8 +60,9 @@ export function removeBankHeldPosition(tokenId: BigInt, block: ethereum.Block, s
   sumBankValues(block, subgraphConfig, false)
 }
 
-// Sums the stored values into KittycornPositionManager.bankCollateralUSD and the day's KittycornDayData. With
-// revalueAll, first calls getPositionValue once per held position.
+// Sums the stored values into KittycornPositionManager.bankCollateralUSD and the day's KittycornDayData: the LP
+// principal value of the held positions per getPositionValue, excluding margin and uncollected fees. With revalueAll,
+// first calls getPositionValue once per held position.
 export function sumBankValues(block: ethereum.Block, subgraphConfig: SubgraphConfig, revalueAll: boolean): void {
   const manager = loadKittycornPositionManager(subgraphConfig.kittycornPositionManagerAddress)
   const contract = bank(subgraphConfig)

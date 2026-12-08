@@ -58,7 +58,7 @@ describe('base-sepolia config', () => {
     dataSourceMock.resetValues()
   })
 
-  test('reference pool tUSDC/tWETH 0.05% sets bundle.ethPriceUSD to tUSDC per tWETH', () => {
+  test('reference pool tWETH/tUSDC 0.05% sets bundle.ethPriceUSD to tUSDC per tWETH', () => {
     initializeReferencePool()
 
     assertBetween(Bundle.load('1')!.ethPriceUSD, '1447.91', '1447.92', 'ethPriceUSD')

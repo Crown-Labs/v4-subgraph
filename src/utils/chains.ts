@@ -154,8 +154,8 @@ export function getSubgraphConfig(): SubgraphConfig {
   } else if (selectedNetwork == BASE_SEPOLIA_NETWORK_NAME) {
     return {
       poolManagerAddress: '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408',
-      // Kittycorn tUSDC/tWETH 0.05%, initialized at block 68943031, so ethPriceUSD is 0 before it. Not Circle
-      // USDC/WETH 1% 0x025d0311…9814: that idle testnet pool's price drifted to ~$41k.
+      // Kittycorn tWETH/tUSDC 0.05% (tWETH is token0), initialized at block 68943031, so ethPriceUSD is 0 before
+      // it. Not Circle USDC/WETH 1% 0x025d0311…9814: that idle testnet pool's price drifted to ~$41k.
       stablecoinWrappedNativePoolId: '0xa082f7b17fcd4705c50a40d0587c8453599b0a5dc3614c5e62fb39ed8a99701c',
       stablecoinIsToken0: false,
       wrappedNativeAddress: '0x4200000000000000000000000000000000000006', // WETH
