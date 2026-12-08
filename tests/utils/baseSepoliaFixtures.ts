@@ -17,24 +17,24 @@ export const BASE_SEPOLIA_NETWORK = 'base-sepolia'
 export const ARBITRUM_ONE_NETWORK = 'arbitrum-one'
 
 export const BASE_SEPOLIA_POOL_MANAGER = '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408'
-export const BASE_SEPOLIA_KITTYCORN_PM = '0x8d704704c749c2e3c42a0ffae7c8cb07fd8d3887'
+export const BASE_SEPOLIA_KITTYCORN_PM = '0x0a10bae30c75ed4f7aff26cce5f0e9a98859ce95'
 
 export const USDC_ADDRESS = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'
 export const WETH_ADDRESS = '0x4200000000000000000000000000000000000006'
-export const TWETH_ADDRESS = '0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6'
-export const TUSDC_ADDRESS = '0x752b93a7e89ab4b20bfc99b0d914546849a1d67c'
+export const TWETH_ADDRESS = '0x51d038233600bf873533893fdcdce08fabccc627'
+export const TUSDC_ADDRESS = '0x952e7d89639433d0ba55eb6691a40da24e50fb80'
 export const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC
 export const AAVE_USDT_ADDRESS = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a' // underlying of tUSDT
 
-export const REFERENCE_POOL_ID = '0x9c166e7bbae79b26acd07c42dce316aa68c934de452d84bd70bcea639bc85460'
-// the pool's Initialize values at block 66806918 (~1570.76 tUSDC per tWETH)
-export const REFERENCE_POOL_SQRT_PRICE_X96 = '1999057345657282896316609802405402'
-export const REFERENCE_POOL_TICK = 202727
+export const REFERENCE_POOL_ID = '0xa082f7b17fcd4705c50a40d0587c8453599b0a5dc3614c5e62fb39ed8a99701c'
+// the pool's Initialize values at block 68943031 (~1447.92 tUSDC per tWETH)
+export const REFERENCE_POOL_SQRT_PRICE_X96 = '3014751135668638491798280'
+export const REFERENCE_POOL_TICK = -203542
 // a second reference-pool price so the Bundle moves between two events (1700 tUSDC per tWETH)
-export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '1921565191587726726404356176259791'
-export const REFERENCE_POOL_TICK_MOVED = 201936
-export const REFERENCE_POOL_SWAP_AMOUNT0 = '-17'
-export const REFERENCE_POOL_SWAP_AMOUNT1 = '10000000000'
+export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '3266660825699135434887405'
+export const REFERENCE_POOL_TICK_MOVED = -201937
+export const REFERENCE_POOL_SWAP_AMOUNT0 = '10000000000'
+export const REFERENCE_POOL_SWAP_AMOUNT1 = '-17'
 
 export const TOKENIZED_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000aa'
 // A public pool between two tokens the config knows nothing about (no ERC20 mocks on purpose:
@@ -129,8 +129,8 @@ export function initializePool(
 export function initializeReferencePool(config: SubgraphConfig = getSubgraphConfig()): void {
   initializePool(
     REFERENCE_POOL_ID,
-    TUSDC_ADDRESS,
     TWETH_ADDRESS,
+    TUSDC_ADDRESS,
     REFERENCE_POOL_SQRT_PRICE_X96,
     REFERENCE_POOL_TICK,
     config,

@@ -66,7 +66,7 @@ The Bank address lives in two files because the manifest and the mappings are bu
 - `networks.json` → `base-sepolia.KittycornBank` (`address` = the **proxy**, `startBlock` = proxy creation block)
 - `src/utils/chains.ts` → `BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS`
 
-Both hold the Bank proxy `0x8Cf7f40D360a0dba7895365d3a63e16C20991c76` (startBlock 66806777); history of the previous Banks is intentionally not indexed.
+Both hold the Bank proxy `0x9624C5BEfd2F649805E279b152e21985590c1A47` (startBlock 68942889); history of the previous Banks is intentionally not indexed.
 
 When the Bank is redeployed, update each of these. `node scripts/verify-base-sepolia-config.mjs` checks the ones marked (checked); The script is read-only. `--config-only` skips the Blockscout lookup, which the ones marked (live) need.
 

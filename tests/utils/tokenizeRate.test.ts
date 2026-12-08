@@ -36,17 +36,17 @@ function mockYieldingVaults(): void {
   mockTokenizeRate(TWETH_ADDRESS, 18, TWETH_ASSETS_PER_SHARE)
 }
 
-// Uniswap orders currency0 < currency1, so these addresses put the tWETH-like token at token0 and the stablecoin at token1
-const SYNTH_TWETH = '0x1000000000000000000000000000000000000001'
+// Uniswap orders currency0 < currency1, so these addresses put the stablecoin at token0 and the tWETH-like token at token1
+const SYNTH_TWETH = '0x3000000000000000000000000000000000000001'
 const SYNTH_TUSDC = '0x2000000000000000000000000000000000000002'
 const SYNTH_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000dd'
-const SYNTH_POOL_SQRT_PRICE_X96 = '3068600000000000000000000'
-const SYNTH_POOL_TICK = -200200
+const SYNTH_POOL_SQRT_PRICE_X96 = '2045321501274700572975889081723702'
+const SYNTH_POOL_TICK = 203184
 
-function stablecoinIsToken1Config(): SubgraphConfig {
+function stablecoinIsToken0Config(): SubgraphConfig {
   const config = getSubgraphConfig()
   config.stablecoinWrappedNativePoolId = SYNTH_POOL_ID
-  config.stablecoinIsToken0 = false
+  config.stablecoinIsToken0 = true
   config.tokenizes = [
     [SYNTH_TWETH, WETH_ADDRESS],
     [SYNTH_TUSDC, AAVE_USDC_ADDRESS],
@@ -126,8 +126,8 @@ describe('tToken pricing by vault share rate', () => {
 
     initializeReferencePool()
 
-    assertBetween(Pool.load(REFERENCE_POOL_ID)!.token0Price, '1570.75', '1570.76', 'pool token0Price')
-    assertBetween(Bundle.load('1')!.ethPriceUSD, '1586.30', '1586.32', 'ethPriceUSD')
+    assertBetween(Pool.load(REFERENCE_POOL_ID)!.token1Price, '1447.91', '1447.92', 'pool token1Price')
+    assertBetween(Bundle.load('1')!.ethPriceUSD, '1462.25', '1462.26', 'ethPriceUSD')
   })
 
   test('one tUSDC is worth 1.02 USD and one tWETH 1.01 times the ETH price', () => {
@@ -140,18 +140,18 @@ describe('tToken pricing by vault share rate', () => {
     assertBetween(Token.load(TUSDC_ADDRESS)!.derivedETH.times(ethPriceUSD), '1.0199999', '1.0200001', 'tUSDC USD')
     assertBetween(
       Token.load(TWETH_ADDRESS)!.derivedETH.times(ethPriceUSD),
-      '1602.16',
-      '1602.18',
-      'tWETH USD (1.01 * 1586.31)',
+      '1476.87',
+      '1476.88',
+      'tWETH USD (1.01 * 1462.25)',
     )
 
     const pool = Pool.load(REFERENCE_POOL_ID)!
     assertClose(
       pool.totalValueLockedUSD,
-      pool.totalValueLockedToken0
+      pool.totalValueLockedToken1
         .times(Token.load(TUSDC_ADDRESS)!.derivedETH)
         .times(ethPriceUSD)
-        .plus(pool.totalValueLockedToken1.times(Token.load(TWETH_ADDRESS)!.derivedETH).times(ethPriceUSD)),
+        .plus(pool.totalValueLockedToken0.times(Token.load(TWETH_ADDRESS)!.derivedETH).times(ethPriceUSD)),
       'pool TVL USD',
     )
   })
@@ -178,23 +178,23 @@ describe('tToken pricing by vault share rate', () => {
 
     initializeReferencePool()
 
-    assert.fieldEquals('Bundle', '1', 'ethPriceUSD', Pool.load(REFERENCE_POOL_ID)!.token0Price.toString())
+    assert.fieldEquals('Bundle', '1', 'ethPriceUSD', Pool.load(REFERENCE_POOL_ID)!.token1Price.toString())
   })
 
-  test('ethPriceUSD takes the token1 price and both rates when the stablecoin is token1', () => {
+  test('ethPriceUSD takes the token0 price and both rates when the stablecoin is token0', () => {
     mockErc20(SYNTH_TWETH, 'tWETH', 18)
     mockErc20(SYNTH_TUSDC, 'tUSDC', 6)
     mockTokenizeRate(SYNTH_TWETH, 18, TWETH_ASSETS_PER_SHARE)
     mockTokenizeRate(SYNTH_TUSDC, 6, TUSDC_ASSETS_PER_SHARE)
-    const config = stablecoinIsToken1Config()
+    const config = stablecoinIsToken0Config()
 
-    initializePool(SYNTH_POOL_ID, SYNTH_TWETH, SYNTH_TUSDC, SYNTH_POOL_SQRT_PRICE_X96, SYNTH_POOL_TICK, config)
+    initializePool(SYNTH_POOL_ID, SYNTH_TUSDC, SYNTH_TWETH, SYNTH_POOL_SQRT_PRICE_X96, SYNTH_POOL_TICK, config)
 
-    const token1Price = Pool.load(SYNTH_POOL_ID)!.token1Price
-    assertBetween(token1Price, '1500', '1501', 'pool token1Price')
+    const token0Price = Pool.load(SYNTH_POOL_ID)!.token0Price
+    assertBetween(token0Price, '1500', '1501', 'pool token0Price')
     assertClose(
       Bundle.load('1')!.ethPriceUSD,
-      token1Price.times(BigDecimal.fromString('1.02')).div(BigDecimal.fromString('1.01')),
+      token0Price.times(BigDecimal.fromString('1.02')).div(BigDecimal.fromString('1.01')),
       'ethPriceUSD',
     )
   })

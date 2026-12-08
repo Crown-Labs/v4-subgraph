@@ -61,18 +61,18 @@ describe('base-sepolia config', () => {
   test('reference pool tUSDC/tWETH 0.05% sets bundle.ethPriceUSD to tUSDC per tWETH', () => {
     initializeReferencePool()
 
-    assertBetween(Bundle.load('1')!.ethPriceUSD, '1570.75', '1570.76', 'ethPriceUSD')
+    assertBetween(Bundle.load('1')!.ethPriceUSD, '1447.91', '1447.92', 'ethPriceUSD')
 
     modifyLiquidity(REFERENCE_POOL_ID)
     const tWETH = Token.load(TWETH_ADDRESS)!
-    assertBetween(tWETH.derivedETH.times(Bundle.load('1')!.ethPriceUSD), '1570.75', '1570.76', 'tWETH USD price')
+    assertBetween(tWETH.derivedETH.times(Bundle.load('1')!.ethPriceUSD), '1447.91', '1447.92', 'tWETH USD price')
   })
 
   test('the Circle USDC/WETH 1% pool no longer moves ethPriceUSD', () => {
     initializeReferencePool()
     initializeCirclePool()
 
-    assertBetween(Bundle.load('1')!.ethPriceUSD, '1570.75', '1570.76', 'ethPriceUSD')
+    assertBetween(Bundle.load('1')!.ethPriceUSD, '1447.91', '1447.92', 'ethPriceUSD')
   })
 
   test('initializing the reference pool reprices stablecoins seen while ethPriceUSD was 0', () => {
@@ -99,9 +99,9 @@ describe('base-sepolia config', () => {
     assert.fieldEquals('Token', TUSDC_ADDRESS, 'derivedETH', safeDiv(ONE_BD, ethPriceUSD).toString())
 
     const pool = Pool.load(REFERENCE_POOL_ID)!
-    const expectedTvlETH = pool.totalValueLockedToken0
+    const expectedTvlETH = pool.totalValueLockedToken1
       .times(Token.load(TUSDC_ADDRESS)!.derivedETH)
-      .plus(pool.totalValueLockedToken1.times(Token.load(TWETH_ADDRESS)!.derivedETH))
+      .plus(pool.totalValueLockedToken0.times(Token.load(TWETH_ADDRESS)!.derivedETH))
     assert.fieldEquals('Pool', REFERENCE_POOL_ID, 'totalValueLockedETH', expectedTvlETH.toString())
   })
 

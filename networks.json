@@ -19,12 +19,12 @@
       "startBlock": 19088197
     },
     "PositionManager": {
-      "address": "0x8D704704c749C2E3C42a0ffAE7c8Cb07fD8D3887",
-      "startBlock": 66806782
+      "address": "0x0a10BaE30c75eD4F7AFf26cCE5f0e9a98859ce95",
+      "startBlock": 68942894
     },
     "KittycornBank": {
-      "address": "0x8Cf7f40D360a0dba7895365d3a63e16C20991c76",
-      "startBlock": 66806777
+      "address": "0x9624C5BEfd2F649805E279b152e21985590c1A47",
+      "startBlock": 68942889
     }
   }
 }

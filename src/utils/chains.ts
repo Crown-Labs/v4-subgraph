@@ -77,7 +77,7 @@ export class SubgraphConfig {
   kittycornMigratorAddress: string
 }
 
-export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x8cf7f40d360a0dba7895365d3a63e16c20991c76'
+export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x9624c5befd2f649805e279b152e21985590c1a47'
 
 export function getSubgraphConfig(): SubgraphConfig {
   // Update this value to the corresponding chain you want to deploy
@@ -154,10 +154,10 @@ export function getSubgraphConfig(): SubgraphConfig {
   } else if (selectedNetwork == BASE_SEPOLIA_NETWORK_NAME) {
     return {
       poolManagerAddress: '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408',
-      // Kittycorn tUSDC/tWETH 0.05%, initialized at block 66806918, so ethPriceUSD is 0 before it. Not Circle
+      // Kittycorn tUSDC/tWETH 0.05%, initialized at block 68943031, so ethPriceUSD is 0 before it. Not Circle
       // USDC/WETH 1% 0x025d0311…9814: that idle testnet pool's price drifted to ~$41k.
-      stablecoinWrappedNativePoolId: '0x9c166e7bbae79b26acd07c42dce316aa68c934de452d84bd70bcea639bc85460',
-      stablecoinIsToken0: true,
+      stablecoinWrappedNativePoolId: '0xa082f7b17fcd4705c50a40d0587c8453599b0a5dc3614c5e62fb39ed8a99701c',
+      stablecoinIsToken0: false,
       wrappedNativeAddress: '0x4200000000000000000000000000000000000006', // WETH
       minimumNativeLocked: BigDecimal.fromString('0'),
       stablecoinAddresses: [
@@ -171,14 +171,14 @@ export function getSubgraphConfig(): SubgraphConfig {
         '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f', // USDC (Aave testnet)
         '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a', // USDT (Aave testnet)
         '0x4200000000000000000000000000000000000006', // WETH
-        '0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6', // tWETH
-        '0x752b93a7e89ab4b20bfc99b0d914546849a1d67c', // tUSDC
-        '0x097900840f7884055c0a3c33da0eaf0a03d706a2', // tUSDT
+        '0x51d038233600bf873533893fdcdce08fabccc627', // tWETH
+        '0x952e7d89639433d0ba55eb6691a40da24e50fb80', // tUSDC
+        '0x2adeb1dc04a1e764a79dac93012156b4a5932d5d', // tUSDT
       ],
       tokenizes: [
-        ['0xbe211b055b1b6bde8cf12b1f6bbac940ece8afd6', '0x4200000000000000000000000000000000000006'], // tWETH
-        ['0x752b93a7e89ab4b20bfc99b0d914546849a1d67c', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
-        ['0x097900840f7884055c0a3c33da0eaf0a03d706a2', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
+        ['0x51d038233600bf873533893fdcdce08fabccc627', '0x4200000000000000000000000000000000000006'], // tWETH
+        ['0x952e7d89639433d0ba55eb6691a40da24e50fb80', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
+        ['0x2adeb1dc04a1e764a79dac93012156b4a5932d5d', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
       ],
       tokenizeRateFromVault: true,
       tokenOverrides: [],
@@ -194,8 +194,8 @@ export function getSubgraphConfig(): SubgraphConfig {
       kittycornBankAddress: BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS,
       bankPositionDebtFromChain: true,
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
-      kittycornPositionManagerAddress: '0x8d704704c749c2e3c42a0ffae7c8cb07fd8d3887',
-      kittycornMigratorAddress: '0x1397ff278d7f21f836018fb5853579911e08b2b5',
+      kittycornPositionManagerAddress: '0x0a10bae30c75ed4f7aff26cce5f0e9a98859ce95',
+      kittycornMigratorAddress: '0x15d62bbfcc9ca383edaee31960f37ade26ed894f',
     }
   } else {
     throw new Error('Unsupported Network')
