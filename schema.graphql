@@ -578,6 +578,22 @@ type BankPosition @entity(immutable: true) {
   position: Position
 }
 
+# A position the Kittycorn Bank holds now, keyed by NFT tokenId. Created on EnableCollateral and removed on
+# DisableCollateral (also emitted by a full decreasePositionLiquidity) or a liquidation. enableCollateral is the only
+# way into the Bank and every Bank position is collateral (ENTERED or LOCKED), so there is no non-collateral holding.
+type BankHeldPosition @entity {
+  # tokenId
+  id: ID!
+  tokenId: BigInt!
+  # Bank positionId
+  positionId: BigInt!
+  position: Position
+  # last successful getPositionValue in USD (the Bank returns Aave oracle base-currency units, 8 decimals). A reverted
+  # call keeps the previous value.
+  valueUSD: BigDecimal!
+  valuedAtBlock: BigInt!
+}
+
 type PoolAllowCollateral @entity {
   # poolId
   id: ID!
@@ -602,8 +618,13 @@ type KittycornPositionManager @entity {
   # TVL derived in USD
   totalValueLockedETH: BigDecimal!
   totalValueLockedUSD: BigDecimal!
+  # summed TVL of every collateral-enabled pool, not what the Bank holds (see bankCollateralUSD)
   totalCollateralETH: BigDecimal!
   totalCollateralUSD: BigDecimal!
+  # positions the Bank holds now, revalued with getPositionValue at every daily snapshot poll
+  bankHeldPositions: [BankHeldPosition!]!
+  # sum of BankHeldPosition.valueUSD: the Bank's collateral, which is also everything it supplies
+  bankCollateralUSD: BigDecimal!
 }
 
 type KittycornDayData @entity {
@@ -623,8 +644,10 @@ type KittycornDayData @entity {
   txCount: BigInt!
   # tvl in terms of USD
   tvlUSD: BigDecimal!
-  # collateral in terms of USD
+  # summed TVL of every collateral-enabled pool, in USD
   collateralUSD: BigDecimal!
+  # KittycornPositionManager.bankCollateralUSD at the day's last update
+  bankCollateralUSD: BigDecimal!
 }
 
 # Daily swap data aggregated per user for tokenized pools (pools with PoolAllowCollateral)

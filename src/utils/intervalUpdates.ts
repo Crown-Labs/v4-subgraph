@@ -65,6 +65,7 @@ export function updateKittycornDayData(
   kittycornDayData.tvlUSD = kittycorn.totalValueLockedUSD
   kittycornDayData.txCount = kittycorn.txCount
   kittycornDayData.collateralUSD = kittycorn.totalCollateralUSD
+  kittycornDayData.bankCollateralUSD = kittycorn.bankCollateralUSD
   kittycornDayData.save()
   return kittycornDayData
 }
