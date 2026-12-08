@@ -2,7 +2,6 @@ import { BigDecimal } from '@graphprotocol/graph-ts'
 import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, test } from 'matchstick-as'
 
 import { Bundle, Pool, PoolManager, Token } from '../../src/types/schema'
-import { getSubgraphConfig } from '../../src/utils/chains'
 import { ONE_BD } from '../../src/utils/constants'
 import { safeDiv } from '../../src/utils/index'
 import { createAndStoreTestToken } from '../handlers/constants'
@@ -10,16 +9,20 @@ import {
   AAVE_USDC_ADDRESS,
   assertBetween,
   BASE_SEPOLIA_NETWORK,
+  createUnderlyingUsdc,
   initializePool,
   initializeReferencePool,
+  initializeTwethTusdcPool,
   mockBaseSepoliaTokens,
   modifyLiquidity,
   Q96,
   REFERENCE_POOL_ID,
   swapReferencePool,
+  swapTwethTusdcPool,
   TOKENIZED_POOL_ID,
   TUSDC_ADDRESS,
   TWETH_ADDRESS,
+  TWETH_TUSDC_POOL_ID,
   UNKNOWN_POOL_ID,
   UNKNOWN_TOKEN_A,
   UNKNOWN_TOKEN_B,
@@ -28,24 +31,6 @@ import {
 } from './baseSepoliaFixtures'
 
 // Exercises the real base-sepolia config from src/utils/chains.ts (no injected TEST_CONFIG).
-
-// Circle USDC/WETH 1%, the previous reference pool, at its live slot0 (~41,021 USDC per WETH)
-const CIRCLE_POOL_ID = '0x025d03111ace126acfa746647812b6e921f950821df269826b73ccffebec9814'
-const CIRCLE_POOL_SQRT_PRICE_X96 = '391178918978522837528654607501464'
-const CIRCLE_POOL_TICK = 170100
-
-function initializeCirclePool(): void {
-  initializePool(
-    CIRCLE_POOL_ID,
-    USDC_ADDRESS,
-    WETH_ADDRESS,
-    CIRCLE_POOL_SQRT_PRICE_X96,
-    CIRCLE_POOL_TICK,
-    getSubgraphConfig(),
-    10000,
-    200,
-  )
-}
 
 describe('base-sepolia config', () => {
   beforeEach(() => {
@@ -58,50 +43,57 @@ describe('base-sepolia config', () => {
     dataSourceMock.resetValues()
   })
 
-  test('reference pool tWETH/tUSDC 0.05% sets bundle.ethPriceUSD to tUSDC per tWETH', () => {
+  test('reference pool Circle USDC/WETH 1% sets bundle.ethPriceUSD to USDC per WETH', () => {
     initializeReferencePool()
 
     assertBetween(Bundle.load('1')!.ethPriceUSD, '1447.91', '1447.92', 'ethPriceUSD')
 
-    modifyLiquidity(REFERENCE_POOL_ID)
+    initializeTwethTusdcPool()
+    modifyLiquidity(TWETH_TUSDC_POOL_ID)
     const tWETH = Token.load(TWETH_ADDRESS)!
     assertBetween(tWETH.derivedETH.times(Bundle.load('1')!.ethPriceUSD), '1447.91', '1447.92', 'tWETH USD price')
   })
 
-  test('the Circle USDC/WETH 1% pool no longer moves ethPriceUSD', () => {
+  test('a swap in the Kittycorn tWETH/tUSDC pool does not move ethPriceUSD', () => {
     initializeReferencePool()
-    initializeCirclePool()
+    initializeTwethTusdcPool()
+    modifyLiquidity(TWETH_TUSDC_POOL_ID)
+
+    swapTwethTusdcPool()
 
     assertBetween(Bundle.load('1')!.ethPriceUSD, '1447.91', '1447.92', 'ethPriceUSD')
   })
 
   test('initializing the reference pool reprices stablecoins seen while ethPriceUSD was 0', () => {
-    // the Circle pool predates the reference pool, so Circle USDC was priced at safeDiv(1, 0) = 0
-    initializeCirclePool()
-    assert.fieldEquals('Bundle', '1', 'ethPriceUSD', '0')
-    assert.fieldEquals('Token', USDC_ADDRESS, 'derivedETH', '0')
+    // Aave USDC was priced at safeDiv(1, 0) = 0 before the reference pool existed
+    createUnderlyingUsdc(BigDecimal.zero())
+    assert.fieldEquals('Token', AAVE_USDC_ADDRESS, 'derivedETH', '0')
 
     initializeReferencePool()
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
-    assert.fieldEquals('Token', USDC_ADDRESS, 'derivedETH', safeDiv(ONE_BD, ethPriceUSD).toString())
+    assert.fieldEquals('Token', AAVE_USDC_ADDRESS, 'derivedETH', safeDiv(ONE_BD, ethPriceUSD).toString())
   })
 
-  test('a swap in the reference pool moves ethPriceUSD and reprices tUSDC in the same event', () => {
+  test('a swap in the reference pool moves ethPriceUSD and reprices USDC, WETH and the tTokens in the same event', () => {
     initializeReferencePool()
+    initializeTwethTusdcPool()
     modifyLiquidity(REFERENCE_POOL_ID)
+    modifyLiquidity(TWETH_TUSDC_POOL_ID)
 
     swapReferencePool()
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assertBetween(ethPriceUSD, '1699.99', '1700.01', 'ethPriceUSD')
+    assert.fieldEquals('Token', WETH_ADDRESS, 'derivedETH', '1')
+    assert.fieldEquals('Token', USDC_ADDRESS, 'derivedETH', safeDiv(ONE_BD, ethPriceUSD).toString())
     assert.fieldEquals('Token', TWETH_ADDRESS, 'derivedETH', '1')
     assert.fieldEquals('Token', TUSDC_ADDRESS, 'derivedETH', safeDiv(ONE_BD, ethPriceUSD).toString())
 
     const pool = Pool.load(REFERENCE_POOL_ID)!
-    const expectedTvlETH = pool.totalValueLockedToken1
-      .times(Token.load(TUSDC_ADDRESS)!.derivedETH)
-      .plus(pool.totalValueLockedToken0.times(Token.load(TWETH_ADDRESS)!.derivedETH))
+    const expectedTvlETH = pool.totalValueLockedToken0
+      .times(Token.load(USDC_ADDRESS)!.derivedETH)
+      .plus(pool.totalValueLockedToken1)
     assert.fieldEquals('Pool', REFERENCE_POOL_ID, 'totalValueLockedETH', expectedTvlETH.toString())
   })
 

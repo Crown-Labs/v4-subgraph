@@ -7,7 +7,7 @@ const { keccak_256 } = jsSha3
 const topic0 = signature => `0x${keccak_256(signature)}`
 const SET_CONFIG_TOKENIZE = topic0('SetConfigTokenize(address,address,address)')
 const REMOVE_CONFIG_TOKENIZE = topic0('RemoveConfigTokenize(address,address,address)')
-const SET_CONFIG_COLLATERAL = topic0('SetConfigCollateral(bytes32,bool,uint256,uint256,uint256)')
+const INITIALIZE = topic0('Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)')
 const BLOCKSCOUT = 'https://base-sepolia.blockscout.com/api/v2'
 
 const getJson = async path => {
@@ -86,35 +86,6 @@ check(
   `PositionManager: networks.json ${pmManifest} vs chains.ts ${positionManagerConfig}`,
 )
 
-const KITTYCORN_POOL_FEE = 500
-const KITTYCORN_TICK_SPACING = 10
-const NO_HOOKS = '0x' + '0'.repeat(40)
-const word = value => value.replace(/^0x/, '').padStart(64, '0')
-const poolIdOf = (currency0, currency1, fee, tickSpacing, hooks) => {
-  const encoded = [currency0, currency1, fee.toString(16), tickSpacing.toString(16), hooks].map(word).join('')
-  return `0x${keccak_256(Buffer.from(encoded, 'hex'))}`
-}
-const wrappedT = tokenizePairs.find(([, underlying]) => underlying === wrappedNative)?.[0]
-const candidates = tokenizePairs
-  .filter(([, underlying]) => stablecoins.includes(underlying))
-  .map(([stableT]) => {
-    const isToken0 = stableT < wrappedT
-    const [c0, c1] = isToken0 ? [stableT, wrappedT] : [wrappedT, stableT]
-    return { poolId: poolIdOf(c0, c1, KITTYCORN_POOL_FEE, KITTYCORN_TICK_SPACING, NO_HOOKS), isToken0 }
-  })
-const match = candidates.find(candidate => candidate.poolId === poolId)
-check(
-  match !== undefined,
-  `stablecoinWrappedNativePoolId ${poolId} is one of ${candidates
-    .map(c => `${c.poolId} (fee ${KITTYCORN_POOL_FEE}, tickSpacing ${KITTYCORN_TICK_SPACING})`)
-    .join(', ')}`,
-)
-if (match)
-  check(
-    match.isToken0 === stablecoinIsToken0,
-    `stablecoinIsToken0 is ${stablecoinIsToken0}, pool order says ${match.isToken0}`,
-  )
-
 for (const [tToken] of tokenizePairs)
   check(whitelistTokens.includes(tToken), `tokenizes tToken ${tToken} is in whitelistTokens`)
 
@@ -144,15 +115,38 @@ if (!configOnly) {
       if (signature === REMOVE_CONFIG_TOKENIZE) live.delete(`${address(tokenize)}/${address(ulToken)}`)
     })
   const emittedPairs = [...live]
-  const emittedPools = logs
-    .filter(log => log.topics[0] === SET_CONFIG_COLLATERAL)
-    .map(log => log.topics[1].toLowerCase())
 
   for (const pair of tokenizes)
     check(emittedPairs.includes(pair), `tokenizes pair ${pair} is emitted by SetConfigTokenize`)
   for (const pair of emittedPairs)
     check(tokenizes.includes(pair), `SetConfigTokenize pair ${pair} is in chains.ts tokenizes`)
-  check(emittedPools.includes(poolId), `stablecoinWrappedNativePoolId ${poolId} is a SetConfigCollateral pool`)
+
+  // the ETH price pool: an Initialize on the PoolManager whose currencies are a stablecoin and the wrapped native
+  const poolManager = capture(block, /poolManagerAddress:\s*'(0x[0-9a-fA-F]{40})'/, 'poolManagerAddress').toLowerCase()
+  const query = new URLSearchParams({
+    module: 'logs',
+    action: 'getLogs',
+    address: poolManager,
+    topic0: INITIALIZE,
+    topic1: poolId,
+    topic0_1_opr: 'and',
+    fromBlock: '0',
+    toBlock: 'latest',
+  })
+  const res = await fetch(`${BLOCKSCOUT.replace('/api/v2', '/api')}?${query}`)
+  if (!res.ok) throw new Error(`blockscout answered ${res.status} for the Initialize logs`)
+  const initialize = ((await res.json()).result ?? [])[0]
+  check(initialize !== undefined, `stablecoinWrappedNativePoolId ${poolId} has an Initialize on PoolManager ${poolManager}`)
+  if (initialize) {
+    const [currency0, currency1] = initialize.topics.slice(2, 4).map(address)
+    const [stable, native] = stablecoinIsToken0 ? [currency0, currency1] : [currency1, currency0]
+    check(
+      stablecoins.includes(stable) && native === wrappedNative,
+      `price pool currencies ${currency0}/${currency1}: stablecoinIsToken0 ${stablecoinIsToken0} puts stablecoin ${stable} ` +
+        `(configured: ${stablecoins.includes(stable)}) against wrapped native ${native} (expected ${wrappedNative})`,
+    )
+    console.log(`     price pool initialized at block ${parseInt(initialize.blockNumber, 16)}`)
+  }
 }
 
 if (failures.length > 0) {

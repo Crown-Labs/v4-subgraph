@@ -17,7 +17,7 @@ import {
   TUSDC_ADDRESS,
 } from './baseSepoliaFixtures'
 
-// tUSDT is not in the tWETH/tUSDC pricing pool, so only its own pools' events used to reprice it: after ETH moved
+// tUSDT is not in the USDC/WETH price pool, so only its own pools' events used to reprice it: after ETH moved
 // with no tUSDT event its USD price was rate * ethNow / ethAtItsLastEvent.
 
 const TUSDT_ADDRESS = '0x2adeb1dc04a1e764a79dac93012156b4a5932d5d' // underlying Aave USDT, a stablecoin

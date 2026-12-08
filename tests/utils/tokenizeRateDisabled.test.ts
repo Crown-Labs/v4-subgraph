@@ -7,12 +7,13 @@ import { safeDiv } from '../../src/utils/index'
 import {
   BASE_SEPOLIA_NETWORK,
   initializeReferencePool,
+  initializeTwethTusdcPool,
   mockBaseSepoliaErc20s,
   modifyLiquidity,
-  REFERENCE_POOL_ID,
   SOME_SENDER,
   TUSDC_ADDRESS,
   TWETH_ADDRESS,
+  TWETH_TUSDC_POOL_ID,
 } from './baseSepoliaFixtures'
 
 // Matchstick keeps createMockedFunction mocks for the whole file, so this suite is separate and never
@@ -33,7 +34,8 @@ describe('tokenizeRateFromVault false', () => {
     config.tokenizeRateFromVault = false
 
     initializeReferencePool(config)
-    modifyLiquidity(REFERENCE_POOL_ID, SOME_SENDER, config)
+    initializeTwethTusdcPool(config)
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, config)
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assert.fieldEquals('Token', TWETH_ADDRESS, 'derivedETH', '1')

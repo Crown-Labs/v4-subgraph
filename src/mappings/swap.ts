@@ -158,8 +158,9 @@ export function handleSwapHelper(event: SwapEvent, subgraphConfig: SubgraphConfi
     if (pool.id == stablecoinWrappedNativePoolId) {
       refreshStablecoinDerivedETH(stablecoinAddresses, bundle.ethPriceUSD, [token0.id, token1.id])
       repriced = refreshTokenizeDerivedETH(subgraphConfig, bundle.ethPriceUSD, [token0.id, token1.id])
-      // when the pricing pool is a tokenize pool (base-sepolia tWETH/tUSDC), the tokenize derivedETH set above
-      // came from the pre-swap ethPriceUSD; recompute it so this pool's TVL uses the price the swap just set
+      // when the price pool holds a tokenize token, the tokenize derivedETH set above came from the pre-swap
+      // ethPriceUSD; recompute it so this pool's TVL uses the price the swap just set. A no-op for plain tokens
+      // (base-sepolia Circle USDC/WETH): those are repriced by findNativePerToken below
       applyTokenizeDerivedETH(token0, subgraphConfig)
       applyTokenizeDerivedETH(token1, subgraphConfig)
     }

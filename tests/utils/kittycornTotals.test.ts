@@ -10,19 +10,21 @@ import {
   BASE_SEPOLIA_POOL_MANAGER,
   initializePool,
   initializeReferencePool,
+  initializeTwethTusdcPool,
   mockBaseSepoliaTokens,
   mockErc20,
   mockTokenizeRate,
   modifyLiquidity,
   Q96,
-  REFERENCE_POOL_ID,
   setConfigCollateral,
   swapReferencePool,
   TUSDC_ADDRESS,
+  TWETH_TUSDC_POOL_ID,
 } from './baseSepoliaFixtures'
 
 // The reviewer's repro on PR #41: ETH moved 1447.92 -> 1700 and the Kittycorn TVL went 59106 -> 69396 while the
-// pools themselves still summed to 59106, because each pool's share was its ETH value from its own last event.
+// pools themselves still summed to 59106, because each pool's share was its ETH value from its own last event. ETH
+// moves on a swap in the Circle USDC/WETH price pool, which is not a Kittycorn pool.
 
 const TUSDT_ADDRESS = '0x2adeb1dc04a1e764a79dac93012156b4a5932d5d' // underlying Aave USDT, a stablecoin
 // the base-sepolia tUSDT/tUSDC 0.01% pool: two stablecoin tTokens, so its USD value must not follow ethPriceUSD
@@ -60,7 +62,8 @@ describe('Kittycorn totals follow ethPriceUSD', () => {
     initializeReferencePool()
     initializePool(STABLE_POOL_ID, TUSDT_ADDRESS, TUSDC_ADDRESS, Q96, 0, getSubgraphConfig(), 100, 1)
     setConfigCollateral(STABLE_POOL_ID)
-    modifyLiquidity(REFERENCE_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
+    initializeTwethTusdcPool()
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
     modifyLiquidity(STABLE_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
   })
 
@@ -77,7 +80,7 @@ describe('Kittycorn totals follow ethPriceUSD', () => {
 
     const stableAfter = poolUSD(STABLE_POOL_ID)
     assertNear(stableAfter, stableBefore, 'stable pool USD does not move with ETH')
-    const poolsUSD = stableAfter.plus(poolUSD(REFERENCE_POOL_ID))
+    const poolsUSD = stableAfter.plus(poolUSD(TWETH_TUSDC_POOL_ID))
     assertNear(kpm().totalValueLockedUSD, poolsUSD, 'Kittycorn TVL is the summed pool USD')
     assertNear(kpm().totalCollateralUSD, stableAfter, 'collateral is the collateral pool USD value')
     assertNear(
@@ -91,7 +94,7 @@ describe('Kittycorn totals follow ethPriceUSD', () => {
     swapReferencePool()
 
     const row = dayRow(newMockEvent().block)
-    assertNear(row.tvlUSD, poolUSD(STABLE_POOL_ID).plus(poolUSD(REFERENCE_POOL_ID)), 'day row TVL')
+    assertNear(row.tvlUSD, poolUSD(STABLE_POOL_ID).plus(poolUSD(TWETH_TUSDC_POOL_ID)), 'day row TVL')
     assertNear(row.collateralUSD, poolUSD(STABLE_POOL_ID), 'day row collateral')
   })
 
@@ -120,6 +123,6 @@ describe('Kittycorn totals follow ethPriceUSD', () => {
     assertNear(poolUSD(STABLE_POOL_ID), expected, 'stable pool USD at the new rate')
     assertNear(kpm().totalCollateralUSD, expected, 'collateral at the new rate')
     assertNear(dayRow(block).collateralUSD, expected, 'day row collateral at the new rate')
-    assertNear(dayRow(block).tvlUSD, expected.plus(poolUSD(REFERENCE_POOL_ID)), 'day row TVL is the summed pool USD')
+    assertNear(dayRow(block).tvlUSD, expected.plus(poolUSD(TWETH_TUSDC_POOL_ID)), 'day row TVL is the summed pool USD')
   })
 })

@@ -266,8 +266,8 @@ export function refreshStablecoinDerivedETH(
 
 /**
  * A tokenize token's derivedETH is its underlying's times the vault rate, and a stablecoin underlying's derivedETH is
- * 1 / ethPriceUSD, but only events in the tToken's own pools rewrite it. A tToken outside the pricing pool (base-sepolia
- * tUSDT) then shows rate * ethNow / ethAtItsLastEvent in USD (observed: ~$1.05 after +5% ETH). Call this with
+ * 1 / ethPriceUSD, but only events in the tToken's own pools rewrite it. A tToken outside the price pool (on base-sepolia
+ * every tToken) then shows rate * ethNow / ethAtItsLastEvent in USD (observed: ~$1.05 after +5% ETH). Call this with
  * refreshStablecoinDerivedETH whenever ethPriceUSD changes: one convertToAssets call per tToken where
  * tokenizeRateFromVault. Tokens in `skip` are the ones the caller holds and saves itself. Returns the ids it repriced.
  */

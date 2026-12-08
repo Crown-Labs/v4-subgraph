@@ -26,15 +26,23 @@ export const TUSDC_ADDRESS = '0x952e7d89639433d0ba55eb6691a40da24e50fb80'
 export const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC
 export const AAVE_USDT_ADDRESS = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a' // underlying of tUSDT
 
-export const REFERENCE_POOL_ID = '0xa082f7b17fcd4705c50a40d0587c8453599b0a5dc3614c5e62fb39ed8a99701c'
-// the pool's Initialize values at block 68943031 (~1447.92 tUSDC per tWETH)
-export const REFERENCE_POOL_SQRT_PRICE_X96 = '3014751135668638491798280'
-export const REFERENCE_POOL_TICK = -203542
-// a second reference-pool price so the Bundle moves between two events (1700 tUSDC per tWETH)
-export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '3266660825699135434887405'
-export const REFERENCE_POOL_TICK_MOVED = -201937
-export const REFERENCE_POOL_SWAP_AMOUNT0 = '10000000000'
-export const REFERENCE_POOL_SWAP_AMOUNT1 = '-17'
+// the ETH price pool: Uniswap v4 Circle USDC / WETH 1% (USDC is currency0), at ~1447.92 USDC per WETH
+export const REFERENCE_POOL_ID = '0x025d03111ace126acfa746647812b6e921f950821df269826b73ccffebec9814'
+export const REFERENCE_POOL_SQRT_PRICE_X96 = '2082129321097175390846447897950392'
+export const REFERENCE_POOL_TICK = 203541
+// a second reference-pool price so the Bundle moves between two events (1700 USDC per WETH)
+export const REFERENCE_POOL_SQRT_PRICE_X96_MOVED = '1921565191587726726404356470166642'
+export const REFERENCE_POOL_TICK_MOVED = 201936
+export const REFERENCE_POOL_SWAP_AMOUNT0 = '-17'
+export const REFERENCE_POOL_SWAP_AMOUNT1 = '10000000000'
+
+// the Kittycorn tWETH/tUSDC 0.05% pool (tWETH is currency0), at its Initialize values (~1447.92 tUSDC per tWETH)
+export const TWETH_TUSDC_POOL_ID = '0xa082f7b17fcd4705c50a40d0587c8453599b0a5dc3614c5e62fb39ed8a99701c'
+export const TWETH_TUSDC_POOL_SQRT_PRICE_X96 = '3014751135668638491798280'
+export const TWETH_TUSDC_POOL_TICK = -203542
+// 1700 tUSDC per tWETH
+export const TWETH_TUSDC_POOL_SQRT_PRICE_X96_MOVED = '3266660825699135434887405'
+export const TWETH_TUSDC_POOL_TICK_MOVED = -201937
 
 export const TOKENIZED_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000aa'
 // A public pool between two tokens the config knows nothing about (no ERC20 mocks on purpose:
@@ -129,14 +137,47 @@ export function initializePool(
 export function initializeReferencePool(config: SubgraphConfig = getSubgraphConfig()): void {
   initializePool(
     REFERENCE_POOL_ID,
-    TWETH_ADDRESS,
-    TUSDC_ADDRESS,
+    USDC_ADDRESS,
+    WETH_ADDRESS,
     REFERENCE_POOL_SQRT_PRICE_X96,
     REFERENCE_POOL_TICK,
+    config,
+    10000,
+    200,
+  )
+}
+
+export function initializeTwethTusdcPool(config: SubgraphConfig = getSubgraphConfig()): void {
+  initializePool(
+    TWETH_TUSDC_POOL_ID,
+    TWETH_ADDRESS,
+    TUSDC_ADDRESS,
+    TWETH_TUSDC_POOL_SQRT_PRICE_X96,
+    TWETH_TUSDC_POOL_TICK,
     config,
     500,
     10,
   )
+}
+
+/** Swap on the tWETH/tUSDC pool to 1700 tUSDC per tWETH. */
+export function swapTwethTusdcPool(config: SubgraphConfig = getSubgraphConfig()): void {
+  swap(
+    TWETH_TUSDC_POOL_ID,
+    TWETH_TUSDC_POOL_SQRT_PRICE_X96_MOVED,
+    TWETH_TUSDC_POOL_TICK_MOVED,
+    '10000000000',
+    '-17',
+    config,
+  )
+}
+
+/** The base-sepolia config with the tWETH/tUSDC pool as the ETH price pool, to test the share-rate correction. */
+export function tTokenReferenceConfig(): SubgraphConfig {
+  const config = getSubgraphConfig()
+  config.stablecoinWrappedNativePoolId = TWETH_TUSDC_POOL_ID
+  config.stablecoinIsToken0 = false
+  return config
 }
 
 /** Swap on the reference pool that moves ethPriceUSD to 1700. */

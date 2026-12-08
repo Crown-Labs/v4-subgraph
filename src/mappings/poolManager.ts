@@ -213,7 +213,8 @@ export function handleInitializeHelper(
   bundle.ethPriceUSD = getNativePriceInUSD(subgraphConfig)
   bundle.save()
   // initializing the pricing pool moves ethPriceUSD off 0; stablecoins priced while it was 0 hold derivedETH 0
-  // until a swap in this pool, which may come much later (base-sepolia tWETH/tUSDC), so refresh them now
+  // until a swap in this pool, which may come much later (base-sepolia Circle USDC/WETH is mostly idle), so refresh
+  // them now
   if (poolId == stablecoinWrappedNativePoolId) {
     refreshStablecoinDerivedETH(stablecoinAddresses, bundle.ethPriceUSD, [token0.id, token1.id])
     // tTokens outside this pool were priced at ethPriceUSD 0 too; then the Kittycorn pools holding them
