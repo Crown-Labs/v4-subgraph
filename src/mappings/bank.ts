@@ -4,6 +4,7 @@ import {
   Borrow,
   DelistCollateral,
   EnableCollateral,
+  IncreasePositionLiquidity,
   KittycornBank,
   Liquidate as LiquidateEvent,
   LiquidatePosition as LiquidatePositionEvent,
@@ -25,7 +26,7 @@ import {
   Token,
 } from '../types/schema'
 import { exponentToBigDecimal, loadKittycornPositionManager } from '../utils'
-import { addBankHeldPosition, removeBankHeldPosition } from '../utils/bankHeldPositions'
+import { addBankHeldPosition, removeBankHeldPosition, revalueBankHeldPosition } from '../utils/bankHeldPositions'
 import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
 import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
@@ -55,6 +56,24 @@ export function handleEnableCollateral(event: EnableCollateral): void {
 // actual type is DisableCollateral but graphnode cannot combine types
 export function handleDisableCollateral(event: EnableCollateral): void {
   handleCollateralEnableDisable(event, false)
+}
+
+export function handleIncreasePositionLiquidity(event: IncreasePositionLiquidity): void {
+  handlePositionLiquidityChange(event)
+}
+
+// actual type is DecreasePositionLiquidity, with the same (positionId, tokenId, liquidity) params
+export function handleDecreasePositionLiquidity(event: IncreasePositionLiquidity): void {
+  handlePositionLiquidityChange(event)
+}
+
+// Liquidity added to or removed from a position the Bank holds changes its getPositionValue at once, not at the next
+// daily snapshot poll.
+export function handlePositionLiquidityChange(
+  event: IncreasePositionLiquidity,
+  subgraphConfig: SubgraphConfig = getSubgraphConfig(),
+): void {
+  revalueBankHeldPosition(event.params.tokenId, event.block, subgraphConfig)
 }
 
 // The pool keeps its terms and stays configured: totalCollateralETH sums every registered pool that has a

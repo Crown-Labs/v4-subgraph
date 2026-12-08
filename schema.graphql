@@ -624,7 +624,8 @@ type KittycornPositionManager @entity {
   # every pool flagged isKittycornLiquidity or configured with SetConfigCollateral. The two totals above are summed
   # over it, and every pool in it is revalued at current prices when ethPriceUSD moves and at each daily snapshot poll
   kittycornPools: [Pool!]!
-  # positions the Bank holds now, revalued with getPositionValue at every daily snapshot poll
+  # positions the Bank holds now, revalued with getPositionValue at every daily snapshot poll and on each
+  # IncreasePositionLiquidity / DecreasePositionLiquidity
   bankHeldPositions: [BankHeldPosition!]!
   # sum of BankHeldPosition.valueUSD: the Bank's collateral, which is also everything it supplies
   bankCollateralUSD: BigDecimal!

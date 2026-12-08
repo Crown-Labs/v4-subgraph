@@ -1,9 +1,11 @@
 import {
   handleBorrow,
   handleConfigBorrowToken,
+  handleDecreasePositionLiquidity,
   handleDelistCollateral,
   handleDisableCollateral,
   handleEnableCollateral,
+  handleIncreasePositionLiquidity,
   handleLiquidate,
   handleLiquidatePosition,
   handleRepay,
@@ -21,9 +23,11 @@ import { handleUnsubscription } from './unsubscribe'
 export {
   handleBorrow,
   handleConfigBorrowToken,
+  handleDecreasePositionLiquidity,
   handleDelistCollateral,
   handleDisableCollateral,
   handleEnableCollateral,
+  handleIncreasePositionLiquidity,
   handleInitialize,
   handleKittycornDailySnapshot,
   handleLiquidate,

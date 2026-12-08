@@ -34,6 +34,17 @@ export function addBankHeldPosition(
   sumBankValues(block, subgraphConfig, false)
 }
 
+// IncreasePositionLiquidity and DecreasePositionLiquidity: one getPositionValue call when the Bank holds the position.
+// A full decrease emits DisableCollateral before DecreasePositionLiquidity, so the entry is already gone and is
+// neither revalued nor re-added.
+export function revalueBankHeldPosition(tokenId: BigInt, block: ethereum.Block, subgraphConfig: SubgraphConfig): void {
+  const held = BankHeldPosition.load(tokenId.toString())
+  if (held === null) return
+  revalue(held, block, bank(subgraphConfig))
+  held.save()
+  sumBankValues(block, subgraphConfig, false)
+}
+
 // DisableCollateral and liquidations: no call.
 export function removeBankHeldPosition(tokenId: BigInt, block: ethereum.Block, subgraphConfig: SubgraphConfig): void {
   const id = tokenId.toString()

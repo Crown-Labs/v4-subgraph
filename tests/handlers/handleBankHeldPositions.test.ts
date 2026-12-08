@@ -15,10 +15,11 @@ import {
 import {
   handleCollateralEnableDisable,
   handleLiquidatePositionHelper,
+  handlePositionLiquidityChange,
   LiquidationFields,
 } from '../../src/mappings/bank'
 import { handleKittycornDailySnapshotHelper } from '../../src/mappings/dailySnapshot'
-import { EnableCollateral } from '../../src/types/KittycornBank/KittycornBank'
+import { EnableCollateral, IncreasePositionLiquidity } from '../../src/types/KittycornBank/KittycornBank'
 import { KittycornDayData, KittycornPositionManager, LiquidityPosition } from '../../src/types/schema'
 import { ZERO_BI } from '../../src/utils/constants'
 import {
@@ -95,6 +96,27 @@ function collateral(tokenId: i32, positionId: i32, enabled: boolean): void {
       MOCK_EVENT.receipt,
     ),
     enabled,
+    TEST_CONFIG,
+  )
+}
+
+// IncreasePositionLiquidity and DecreasePositionLiquidity carry the same params and share one handler
+function liquidityChange(tokenId: i32, positionId: i32): void {
+  handlePositionLiquidityChange(
+    new IncreasePositionLiquidity(
+      MOCK_EVENT.address,
+      MOCK_EVENT.logIndex,
+      MOCK_EVENT.transactionLogIndex,
+      MOCK_EVENT.logType,
+      MOCK_EVENT.block,
+      MOCK_EVENT.transaction,
+      [
+        new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(positionId))),
+        new ethereum.EventParam('tokenId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(tokenId))),
+        new ethereum.EventParam('liquidity', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(500))),
+      ],
+      MOCK_EVENT.receipt,
+    ),
     TEST_CONFIG,
   )
 }
@@ -238,5 +260,77 @@ describe('Bank-held positions', () => {
     mockValue(4, VALUE_4)
     snapshot(3600, 0)
     assertHeld(['4'], '63.39352699')
+  })
+})
+
+describe('Bank-held positions after a liquidity change', () => {
+  beforeEach(() => {
+    dataSourceMock.setNetwork(TEST_NETWORK)
+    invokePoolCreatedWithMockedEthCalls(MOCK_EVENT, TEST_CONFIG)
+    liquidityPosition(4)
+    liquidityPosition(5)
+    mockValue(4, VALUE_4)
+    mockValue(5, VALUE_5)
+    collateral(4, 1, true)
+    collateral(5, 2, true)
+  })
+
+  afterEach(() => {
+    clearStore()
+    dataSourceMock.resetValues()
+  })
+
+  test('IncreasePositionLiquidity revalues the position and the totals at once', () => {
+    mockValue(4, BigInt.fromString('10000000000'))
+    liquidityChange(4, 1)
+
+    assert.fieldEquals('BankHeldPosition', '4', 'valueUSD', '100')
+    assertHeld(['4', '5'], '668.19779218')
+    assert.stringEquals(dayRow(MOCK_EVENT.block).bankCollateralUSD.toString(), '668.19779218')
+  })
+
+  test('a partial DecreasePositionLiquidity revalues the position and the totals at once', () => {
+    mockValue(4, BigInt.fromString('3000000000'))
+    liquidityChange(4, 1)
+
+    assert.fieldEquals('BankHeldPosition', '4', 'valueUSD', '30')
+    assertHeld(['4', '5'], '598.19779218')
+    assert.stringEquals(dayRow(MOCK_EVENT.block).bankCollateralUSD.toString(), '598.19779218')
+  })
+
+  test('a full decrease (DisableCollateral, then DecreasePositionLiquidity) does not bring the position back', () => {
+    // the Bank emits DisableCollateral first; the position is empty by the end of the block
+    collateral(4, 1, false)
+    mockValue(4, ZERO_BI)
+    liquidityChange(4, 1)
+
+    assert.notInStore('BankHeldPosition', '4')
+    assertHeld(['5'], '568.19779218')
+    assert.stringEquals(dayRow(MOCK_EVENT.block).bankCollateralUSD.toString(), '568.19779218')
+  })
+
+  test('the full-decrease events in the other order give the same result', () => {
+    mockValue(4, ZERO_BI)
+    liquidityChange(4, 1)
+    collateral(4, 1, false)
+
+    assert.notInStore('BankHeldPosition', '4')
+    assertHeld(['5'], '568.19779218')
+  })
+
+  test('a reverting getPositionValue on a liquidity change keeps the previous value', () => {
+    mockValueReverts(4)
+    liquidityChange(4, 1)
+
+    assert.fieldEquals('BankHeldPosition', '4', 'valueUSD', '63.39352699')
+    assertHeld(['4', '5'], '631.59131917')
+  })
+
+  test('a liquidity change on a position the Bank does not hold makes no call and adds nothing', () => {
+    // no getPositionValue mock for tokenId 6: matchstick fails the test if it is called
+    liquidityChange(6, 3)
+
+    assert.notInStore('BankHeldPosition', '6')
+    assertHeld(['4', '5'], '631.59131917')
   })
 })

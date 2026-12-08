@@ -130,3 +130,7 @@ dataSources:
           handler: handleSettleBadDebt
         - event: Borrow(indexed uint256,indexed address,uint256)
           handler: handleBorrow
+        - event: IncreasePositionLiquidity(indexed uint256,indexed uint256,uint256)
+          handler: handleIncreasePositionLiquidity
+        - event: DecreasePositionLiquidity(indexed uint256,indexed uint256,uint256)
+          handler: handleDecreasePositionLiquidity
