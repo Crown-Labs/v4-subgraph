@@ -566,6 +566,16 @@ type LiquidityPosition @entity {
   liquidity: BigInt!
   borrowToken: Token
   borrowAmount: BigInt!
+  # Margin the Bank holds for the position: the underlying it is denominated in, and the Tokenize shares allocated.
+  # DepositMargin adds its share, WithdrawMargin removes it and a liquidation releases all of it, so the share count
+  # is exact; what it is worth in the underlying moves with the Tokenize rate. marginToken stays set after the margin
+  # is gone
+  marginToken: Token
+  marginShare: BigInt!
+  # Fees collected through the Bank while it holds the position (CollectPositionFees), summed, in underlying units of
+  # the pool's currency0 and currency1. When both currencies share one underlying the Bank reports the sum as amount0
+  collectedFees0: BigInt!
+  collectedFees1: BigInt!
 }
 
 # One Bank position per EnableCollateral. The Bank allocates its own positionId, which is not the NFT tokenId.
@@ -670,4 +680,182 @@ type UserSwapDayData @entity {
   feesUSD: BigDecimal!
   # accumulated number of swaps for the day
   txCount: BigInt!
+}
+
+# ───── Strategy vaults: KittycornVault (ERC-4626 with ERC-7540 async redemption) and its KittycornStrategy account ─────
+# The vault list is config (strategyVaults in src/utils/chains.ts); nothing on chain announces a vault. Amounts are
+# raw on-chain units, addresses lowercase.
+
+type StrategyVault @entity {
+  # vault address
+  id: ID!
+  # strategy account (KittycornStrategy)
+  strategy: Bytes!
+  symbol: String!
+  name: String!
+  # share decimals (asset decimals + 6)
+  decimals: BigInt!
+  asset: Bytes!
+  assetDecimals: BigInt!
+  marketToken: Bytes!
+  marketDecimals: BigInt!
+  # first Deposit; 0 until the vault has one
+  launchedAtTimestamp: BigInt!
+  launchedAtBlock: BigInt!
+  # the vault's value and shares after its last event or hourly poll. FeeAccrued reports both before the supply
+  # change of its own transaction, so the Deposit or RedeemFunded that follows moves them on
+  totalAssets: BigInt!
+  totalSupply: BigInt!
+  # asset per share, decimal adjusted; 1 while the vault has no shares
+  sharePrice: BigDecimal!
+  highWaterMark: BigInt!
+  cumulativeManagementFeeShare: BigInt!
+  cumulativePerformanceFeeShare: BigInt!
+  # shares waiting for the keeper and the controllers that have some
+  pendingRedeemShare: BigInt!
+  pendingRequestCount: BigInt!
+  # asset funded for redemptions and not claimed yet
+  reservedAsset: BigInt!
+  paused: Boolean!
+  # the strategy's Bank position; 0 when the Bank holds none for it (never opened, fully removed or liquidated)
+  positionId: BigInt!
+  tokenId: BigInt!
+  # ExecutionLossCharged.lossRatio (1e27 scale); 0 after an owner reset
+  executionLossRatio: BigInt!
+  # accounts with shares, a pending request or an unclaimed amount. The vault's own address, which escrows requested
+  # shares, is not an account
+  holderCount: BigInt!
+  # StrategyActivity rows written for the vault
+  txCount: BigInt!
+}
+
+# One row per vault per hour: id = <vault>-<hourIndex>, hourIndex = floor(timestamp / 3600).
+# Written by the hourly poll; each FeeAccrued, Deposit and RedeemFunded in that hour refreshes the totals. A vault
+# without shares has no share price and gets no rows.
+type StrategyVaultHourData @entity {
+  id: ID!
+  vault: StrategyVault!
+  periodStartUnix: Int!
+  # the write that produced the current totals
+  timestamp: BigInt!
+  blockNumber: BigInt!
+  totalAssets: BigInt!
+  totalSupply: BigInt!
+  sharePrice: BigDecimal!
+  # strategy.getBalance(): gross assets and debt in asset units, signed net market-token exposure in market units.
+  # These and the fields below are read by the hour's poll, or by the event that opened the row before the poll
+  # reached that hour; later events refresh only the totals above
+  grossAsset: BigInt!
+  debtAsset: BigInt!
+  exposure: BigInt!
+  # strategy.getLpBalance(): the LP's principal plus uncollected fees, in underlying units of the pool's currency0
+  # and currency1
+  lpAmount0: BigInt!
+  lpAmount1: BigInt!
+  # Bank.getOraclePrice / 1e8; 0 when the read failed
+  assetPriceUSD: BigDecimal!
+  marketPriceUSD: BigDecimal!
+  # false when totalAssets() reverted (a price older than the Bank accepts); the value fields then keep the last good ones
+  navAvailable: Boolean!
+}
+
+enum StrategyActivityType {
+  DEPOSIT
+  REDEEM_REQUEST
+  REDEEM_CANCEL
+  REDEEM_FUND
+  CLAIM
+  STRATEGY_FUND
+  CASH_RETURN
+  CASH_SWAP
+  LIQUIDITY_ADD
+  LIQUIDITY_REMOVE
+  REBALANCE_INCREASE
+  REBALANCE_REDUCE
+  BORROW
+  REPAY
+  MARGIN_DEPOSIT
+  MARGIN_WITHDRAW
+  FEE_COLLECT
+  EXECUTION_LOSS
+  EXECUTION_LOSS_RESET
+  PAUSE
+  UNPAUSE
+  LIQUIDATE
+}
+
+# One row per event: id = <txHash>-<logIndex>. Rows of one transaction share txHash; the keeper's rebalance, for
+# example, is REBALANCE_* with the Bank's BORROW / MARGIN_* / REPAY rows and often an EXECUTION_LOSS row.
+type StrategyActivity @entity(immutable: true) {
+  id: ID!
+  vault: StrategyVault!
+  type: StrategyActivityType!
+  timestamp: BigInt!
+  blockNumber: BigInt!
+  txHash: Bytes!
+  logIndex: BigInt!
+  # the user the row belongs to (deposit owner, redemption controller); null for keeper and Bank rows
+  account: Bytes
+  # token and raw amount the row is about. token is an underlying ERC-20, never a Tokenize share:
+  #   DEPOSIT, REDEEM_FUND, CLAIM, STRATEGY_FUND, CASH_RETURN, EXECUTION_LOSS: the deposit asset
+  #   CASH_SWAP: the input; BORROW, REPAY, MARGIN_DEPOSIT, MARGIN_WITHDRAW: the Bank event's ulToken
+  #   FEE_COLLECT: the underlying of the pool's currency0; LIQUIDATE: the debt token and the amount repaid
+  #   REBALANCE_*: amount only (the borrowed token when margin was added, the margin token when it was reduced; the
+  #   BORROW or MARGIN_WITHDRAW row of the same transaction names it)
+  token: Bytes
+  amount: BigInt
+  # second token and amount: CASH_SWAP output, FEE_COLLECT currency1 side, LIQUIDATE surplus returned to the strategy
+  tokenOut: Bytes
+  amountOut: BigInt
+  # vault shares moved (DEPOSIT, REDEEM_*, CLAIM); Tokenize shares on MARGIN_DEPOSIT and MARGIN_WITHDRAW
+  shares: BigInt
+  liquidity: BigInt
+  # net market-token exposure, raw signed: before from Rebalanced.previousExposure, after from strategy.getBalance() at the block
+  exposureBefore: BigInt
+  exposureAfter: BigInt
+  # EXECUTION_LOSS: ExecutionLossCharged.lossRatio after the charge. EXECUTION_LOSS_RESET: the ratio before the reset
+  lossRatio: BigInt
+}
+
+# A wallet's standing in one vault: id = <vault>-<account>.
+type StrategyVaultAccount @entity {
+  id: ID!
+  vault: StrategyVault!
+  account: Bytes!
+  # ERC-20 share balance (requested shares leave the wallet into escrow)
+  shares: BigInt!
+  # requests the account controls: shares waiting for the keeper
+  pendingShare: BigInt!
+  # funded and not claimed yet
+  claimableShare: BigInt!
+  claimableAsset: BigInt!
+  # sum of Deposit.assets credited to the account, and of assets it has claimed. A share transfer between wallets
+  # moves neither
+  depositedAsset: BigInt!
+  claimedAsset: BigInt!
+  firstDepositTimestamp: BigInt!
+  # last RedeemRequest; 0 when nothing is pending
+  lastRequestTimestamp: BigInt!
+}
+
+# The next two are internal to the strategy mappings; the API does not query them.
+
+# One per configured strategy account, written with the vault's templates at the Bank's start block.
+type StrategyAccount @entity {
+  # strategy account address
+  id: ID!
+  # StrategyVault id. That row appears once the vault contract answers
+  vault: String!
+  # the last StrategyVaultHourData written; a new row starts from its position and price values
+  lastHourData: String
+}
+
+# A Bank position opened by a strategy account. Bank events carry only the positionId; this takes them to the vault.
+type StrategyBankPosition @entity(immutable: true) {
+  # Bank positionId
+  id: ID!
+  # StrategyVault id
+  vault: String!
+  # strategy account address
+  strategy: String!
 }

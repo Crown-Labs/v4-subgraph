@@ -2,7 +2,9 @@ import { Address, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
 import {
   Borrow,
+  CollectPositionFees,
   DelistCollateral,
+  DepositMargin,
   EnableCollateral,
   IncreasePositionLiquidity,
   KittycornBank,
@@ -31,6 +33,12 @@ import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
 import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BD, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
 import { registerKittycornPool, sumKittycornTotals } from '../utils/kittycornTotals'
+import {
+  clearStrategyBankPosition,
+  newStrategyBankActivity,
+  recordStrategyFeeCollect,
+  recordStrategyLiquidation,
+} from '../utils/strategy'
 import { fetchTokenDecimals, fetchTokenName, fetchTokenSymbol, fetchTokenTotalSupply } from '../utils/token'
 
 export function handleConfigBorrowToken(event: SetConfigBorrowTokenEvent): void {
@@ -65,6 +73,67 @@ export function handleIncreasePositionLiquidity(event: IncreasePositionLiquidity
 // actual type is DecreasePositionLiquidity, with the same (positionId, tokenId, liquidity) params
 export function handleDecreasePositionLiquidity(event: IncreasePositionLiquidity): void {
   handlePositionLiquidityChange(event)
+}
+
+export function handleDepositMargin(event: DepositMargin): void {
+  handleMarginChange(event, true)
+}
+
+// actual type is WithdrawMargin, with the same (positionId, ulToken, amount, share) params
+export function handleWithdrawMargin(event: DepositMargin): void {
+  handleMarginChange(event, false)
+}
+
+// The Bank holds a position's margin as Tokenize shares of one underlying. Only these two events and a liquidation
+// (which releases all of it) change the share count. A liquidation that redeems the margin emits WithdrawMargin for
+// the whole share before its Liquidate.
+export function handleMarginChange(event: DepositMargin, isDeposit: boolean): void {
+  const tokenId = bankPositionTokenId(event.params.positionId.toString())
+  if (tokenId !== null) {
+    const liquidityPosition = LiquidityPosition.load(tokenId)
+    if (liquidityPosition !== null) {
+      liquidityPosition.marginToken = event.params.ulToken.toHexString()
+      liquidityPosition.marginShare = applyDelta(
+        liquidityPosition.marginShare,
+        isDeposit ? event.params.share : event.params.share.neg(),
+      )
+      liquidityPosition.save()
+    }
+  }
+
+  const activity = newStrategyBankActivity(
+    event.params.positionId,
+    isDeposit ? 'MARGIN_DEPOSIT' : 'MARGIN_WITHDRAW',
+    event,
+    event.params.ulToken,
+    event.params.amount,
+  )
+  if (activity !== null) {
+    activity.shares = event.params.share
+    activity.save()
+  }
+}
+
+export function handleCollectPositionFees(event: CollectPositionFees): void {
+  handleCollectPositionFeesHelper(event, getSubgraphConfig())
+}
+
+// Fees collected through the Bank while it holds the position, in underlying units: the Bank reports the change of
+// its own balance of each pool currency's underlying, and the sum as amount0 when both currencies share one.
+export function handleCollectPositionFeesHelper(event: CollectPositionFees, subgraphConfig: SubgraphConfig): void {
+  const liquidityPosition = LiquidityPosition.load(event.params.tokenId.toString())
+  if (liquidityPosition !== null) {
+    liquidityPosition.collectedFees0 = liquidityPosition.collectedFees0.plus(event.params.amount0Collect)
+    liquidityPosition.collectedFees1 = liquidityPosition.collectedFees1.plus(event.params.amount1Collect)
+    liquidityPosition.save()
+  }
+  recordStrategyFeeCollect(
+    event.params.positionId,
+    event,
+    event.params.amount0Collect,
+    event.params.amount1Collect,
+    subgraphConfig,
+  )
 }
 
 // Liquidity added to or removed from a position the Bank holds changes its getPositionValue at once, not at the next
@@ -119,6 +188,15 @@ export function handleRepayHelper(event: Repay, subgraphConfig: SubgraphConfig):
       subgraphConfig,
     ),
   )
+
+  const activity = newStrategyBankActivity(
+    event.params.positionId,
+    'REPAY',
+    event,
+    event.params.ulToken,
+    event.params.repayAmount,
+  )
+  if (activity !== null) activity.save()
 }
 
 export function handleSettleBadDebt(event: SettleBadDebt): void {
@@ -153,6 +231,15 @@ export function handleBorrowHelper(event: Borrow, subgraphConfig: SubgraphConfig
       subgraphConfig,
     ),
   )
+
+  const activity = newStrategyBankActivity(
+    event.params.positionId,
+    'BORROW',
+    event,
+    event.params.ulToken,
+    event.params.borrowAmount,
+  )
+  if (activity !== null) activity.save()
 }
 
 class BankDebtUpdate {
@@ -244,6 +331,7 @@ export function handleCollateralEnableDisable(
     addBankHeldPosition(event.params.tokenId, event.params.positionId, event.block, subgraphConfig)
   } else {
     removeBankHeldPosition(event.params.tokenId, event.block, subgraphConfig)
+    clearStrategyBankPosition(event.params.positionId)
   }
 
   const tokenId = event.params.tokenId.toString()
@@ -374,6 +462,7 @@ export class LiquidationFields {
     public block: ethereum.Block,
     public txFrom: Address,
     public txHash: Bytes,
+    public event: ethereum.Event,
   ) {}
 
   static fromLiquidatePosition(event: LiquidatePositionEvent): LiquidationFields {
@@ -390,6 +479,7 @@ export class LiquidationFields {
       event.block,
       event.transaction.from,
       event.transaction.hash,
+      event,
     )
   }
 
@@ -407,6 +497,7 @@ export class LiquidationFields {
       event.block,
       event.transaction.from,
       event.transaction.hash,
+      event,
     )
   }
 }
@@ -416,12 +507,24 @@ export function handleLiquidatePositionHelper(
   subgraphConfig: SubgraphConfig = getSubgraphConfig(),
 ): void {
   removeBankHeldPosition(liquidation.tokenId, liquidation.block, subgraphConfig)
+  recordStrategyLiquidation(
+    liquidation.positionId,
+    liquidation.event,
+    liquidation.ulToken,
+    liquidation.liquidateRepayAmount,
+    liquidation.surplusAmount,
+  )
 
   // concat tokenId and positionId
   const tokenId = liquidation.tokenId.toString()
   const positionId = liquidation.positionId.toString()
 
   const liquidityPosition = LiquidityPosition.load(tokenId)
+  // a liquidation releases the whole margin, redeemed (WithdrawMargin) or in kind (LiquidateMarginShare)
+  if (liquidityPosition !== null && !liquidityPosition.marginShare.isZero()) {
+    liquidityPosition.marginShare = ZERO_BI
+    liquidityPosition.save()
+  }
   const position = Position.load(tokenId)
 
   if (position === null) {

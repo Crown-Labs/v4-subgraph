@@ -37,7 +37,7 @@ On Apple Silicon, graph-node only ships `linux/amd64` images, so the compose fil
 
 ## Architecture Overview
 
-This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and lending functionality. The subgraph indexes three main contracts:
+This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and lending functionality. The subgraph indexes three main contracts and the Kittycorn strategy vaults:
 
 ### Core Data Sources
 
@@ -60,6 +60,18 @@ This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and 
    - `BorrowAsset.totalBorrowAmount` (`getTotalDebtBalance`) and `LiquidityPosition.borrowAmount` (`getKittycornPosition` + `convertToDebtAmount` where `bankPositionDebtFromChain`) are read from the Bank at every Borrow, Repay and SettleBadDebt, because interest accrues with no event and `Repay.repayAmount` includes it. Between events they are stale by the accrued interest. arbitrum-one keeps the event arithmetic for positions until its Bank is upgraded
    - `BankHeldPosition` is the registry of positions the Bank holds now (added on `EnableCollateral`, removed on `DisableCollateral` and liquidations), listed in `KittycornPositionManager.bankHeldPositions`. `bankCollateralUSD` on `KittycornPositionManager` and `KittycornDayData` is the sum of their `getPositionValue` (USD, 1e8 divided out): the LP principal value of the positions the Bank holds, excluding their margin and uncollected fees. It costs one `eth_call` per held position at every `handleKittycornDailySnapshot` poll, and one on each `EnableCollateral` and on each `IncreasePositionLiquidity` / `DecreasePositionLiquidity` of a held position. A full `decreasePositionLiquidity` emits `DisableCollateral` before `DecreasePositionLiquidity`, so the decrease finds no entry and makes no call. A reverted call keeps the previous value. It is not `totalCollateralUSD`, which is the summed TVL of collateral-enabled pools
 
+4. **Strategy vaults** (`KittycornVault` and `KittycornStrategy`, two templates)
+
+   - Nothing on chain announces a strategy vault, so the list is config: `strategyVaults` in `src/utils/chains.ts`, as `[vault, strategy account]` pairs (empty on arbitrum-one). `handleStrategyVaultInit`, a `once` block handler on the KittycornBank data source, creates one `KittycornVault` and one `KittycornStrategy` template per pair at the Bank's start block, before either contract is deployed, so no event is missed. Changing the list requires a full re-index. Templates keep the manifest valid for `--network arbitrum-one`, which has no vaults
+   - `StrategyVault` is created the first time the vault contract answers (`symbol()` reverts on an address without code), by its first event or by the hourly poll. Its fields then start at the values of a freshly deployed vault
+   - `StrategyVault.totalAssets` / `totalSupply` / `sharePrice` follow the vault's own events. `FeeAccrued` reports the vault before the supply change of its own transaction (before a deposit's mint, before a funded redemption's burn), so the `Deposit` or `RedeemFunded` that follows adds or removes its assets, and the share token's mint and burn `Transfer`s move the supply. An empty vault has no share price: `sharePrice` is 1 and no hour row is written
+   - `StrategyVaultAccount` is per vault and wallet. Requested shares move by `Transfer` into the vault's own address (its redemption escrow), which is never an account or a holder; a request and its claim belong to the controller, not to the share owner
+   - `handleStrategyVaultHourlySnapshot` (polling block handler on the KittycornBank data source, every 18000 blocks, one hour at Base Sepolia's 0.2-second blocks) writes `StrategyVaultHourData` for each vault with shares: six `eth_call`s (`totalAssets`, `totalSupply`, the strategy's `getBalance` and `getLpBalance`, the Bank's `getOraclePrice` for the asset and the market token). `totalAssets()` reverts when a price is older than the Bank accepts; the row then has `navAvailable` false and keeps the last good values. `FeeAccrued`, `Deposit` and `RedeemFunded` refresh the totals of the hour's row without any call
+   - `StrategyActivity` is one immutable row per event. The Bank's `Borrow`, `Repay`, `DepositMargin`, `WithdrawMargin`, `CollectPositionFees` and `Liquidate` become rows when their positionId belongs to a strategy account, through `StrategyBankPosition` (written on the strategy's `LiquidityChanged` increase). A keeper rebalance is therefore several rows sharing `txHash`
+   - `StrategyAccount` and `StrategyBankPosition` are internal lookups, not meant for API queries
+   - `DepositMargin`, `WithdrawMargin` and `CollectPositionFees` are handled for every Bank position: `LiquidityPosition.marginToken` / `marginShare` (Tokenize shares, exact) and `collectedFees0` / `collectedFees1` (underlying units, summed)
+   - Every data source and template that can read a vault lists the same ABIs (`KittycornVault`, `KittycornStrategy`, `KittycornBank`, `ERC20`): graph-node resolves an `eth_call` against the ABIs of the data source whose handler runs
+
 ### Changing the base-sepolia Bank (new proxy)
 
 The Bank address lives in two files because the manifest and the mappings are built separately:
@@ -78,6 +90,7 @@ When the Bank is redeployed, update each of these. `node scripts/verify-base-sep
 - `tokenizes` in `chains.ts` (checked against the `SetConfigTokenize` events, live).
 - `whitelistTokens` in `chains.ts` (checked only that every tToken in `tokenizes` is listed).
 - `abis/KittycornBank.json`, refreshed as described in `abis/PROVENANCE.md` (not checked).
+- `strategyVaults` in `chains.ts` (checked that the addresses are distinct; live: each vault's `strategy()` and `bank()` and each strategy account's `vault()` agree with the config). The vaults can be replaced without a new Bank; a new pair still needs a full re-index. `abis/KittycornVault.json` and `abis/KittycornStrategy.json` must match the deployed revision (not checked): a vault built before kittycorn-contracts `3b35e48` emits a three-value `FeeAccrued` with another topic and is indexed without totals.
 - `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. It also subscribes to `SettleBadDebt`, which only the new Bank emits (not checked).
 
 ### Key Mappings

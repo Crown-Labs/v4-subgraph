@@ -84,6 +84,9 @@ function liquidityPosition(tokenId: i32): void {
   lp.tickUpper = ZERO_BI
   lp.liquidity = BigInt.fromI32(1000)
   lp.borrowAmount = ZERO_BI
+  lp.marginShare = ZERO_BI
+  lp.collectedFees0 = ZERO_BI
+  lp.collectedFees1 = ZERO_BI
   lp.save()
 }
 
@@ -144,6 +147,7 @@ function liquidate(tokenId: i32, positionId: i32): void {
       MOCK_EVENT.block,
       LIQUIDATOR,
       MOCK_EVENT.transaction.hash,
+      MOCK_EVENT,
     ),
     TEST_CONFIG,
   )

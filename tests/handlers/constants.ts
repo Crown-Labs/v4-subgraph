@@ -49,6 +49,7 @@ export function testConfig(): SubgraphConfig {
     bankPositionDebtFromChain: false,
     kittycornPositionManagerAddress: KITTYCORN_POSITION_MANAGER_ADDRESS,
     kittycornMigratorAddress: KITTYCORN_MIGRATOR_ADDRESS,
+    strategyVaults: [],
   }
 }
 
