@@ -93,6 +93,20 @@ When the Bank is redeployed, update each of these. `node scripts/verify-base-sep
 - `strategyVaults` in `chains.ts` (checked that the addresses are distinct; live: each vault's `strategy()` and `bank()` and each strategy account's `vault()` agree with the config). The vaults can be replaced without a new Bank; a new pair still needs a full re-index. `abis/KittycornVault.json` and `abis/KittycornStrategy.json` must match the deployed revision (not checked): a vault built before kittycorn-contracts `3b35e48` emits a three-value `FeeAccrued` with another topic and is indexed without totals.
 - `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. It also subscribes to `SettleBadDebt`, which only the new Bank emits (not checked).
 
+### Deploying to base-sepolia and checking the result
+
+1. Before: `node scripts/verify-base-sepolia-config.mjs` (the config against the chain), `yarn build`, `yarn lint`, `yarn test:no-tty`.
+2. Deploy: `VERSION_LABEL=<label> yarn deploy:ormi:base-sepolia`. `graph deploy --network` rewrites `subgraph.yaml` for base-sepolia; restore it with `git checkout -- subgraph.yaml`. Every new version indexes again from the PoolManager's start block, so wait until it has synced.
+3. After, once the new version has synced: `node scripts/verify-strategy-index.mjs <graphql url of the deployment>`. It is read-only. For every vault in `strategyVaults` it reads the index as of its own head block and compares it with the chain at that block:
+   - the vault's static fields, and its event-tracked values against `totalSupply()`, `pendingRedeemShare()`, `reservedAsset()`, `highWaterMark()`, the cumulative fee shares, and the strategy's `positionId()`, `tokenId()` and `executionLossRatio()`
+   - every account row against `balanceOf` and `redemption()`
+   - every activity row against the vault's, the strategy account's and the Bank's logs (type, account, tokens, amounts), and each rebalance row's `exposureAfter` against `getBalance()` at its block
+   - the margin of the vault's Bank position (`LiquidityPosition.marginShare` / `marginToken`) against `getKittycornPosition()`
+   - the newest hour row against `totalAssets()`, `totalSupply()`, `getBalance()`, `getLpBalance()` and the Bank's oracle prices at the block that wrote it (older hour rows are not compared)
+   - If the deployment's query endpoint needs Ormi's query key, pass it in the environment: `ORMI_SUBGRAPH_API_KEY=<key> node scripts/verify-strategy-index.mjs <graphql url>` (the same variable kittycorn-api reads; it is sent only to an `ormilabs.com` host).
+   - It prints `ok` / `FAIL` lines and a summary, and exits 1 on a mismatch. It refuses (exit 2) when the subgraph reports indexing errors or is more than 3000 blocks (10 minutes) behind the chain head; `--max-lag=<blocks>` changes that (a local graph-node on the public endpoint trails the chain by several minutes). A request that fails for good also ends it with exit 2.
+   - The logs come from Blockscout's v2 API, 50 per request: the Bank's, each vault's and each strategy account's. When Blockscout answers 429 the script waits for the reset time it names; `--skip-logs` leaves the log comparison out and checks the rest in about a minute.
+
 ### Key Mappings
 
 - **Event Handlers**: Located in `src/mappings/`, each file handles specific contract events
