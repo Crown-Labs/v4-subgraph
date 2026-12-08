@@ -1,4 +1,4 @@
-import { Address, BigInt, ethereum } from '@graphprotocol/graph-ts'
+import { Address, BigInt, ethereum, store } from '@graphprotocol/graph-ts'
 import {
   afterEach,
   assert,
@@ -16,11 +16,18 @@ import {
   handleCollateralEnableDisable,
   handleLiquidatePositionHelper,
   handlePositionLiquidityChange,
+  handleRepayHelper,
   LiquidationFields,
 } from '../../src/mappings/bank'
 import { handleKittycornDailySnapshotHelper } from '../../src/mappings/dailySnapshot'
-import { EnableCollateral, IncreasePositionLiquidity } from '../../src/types/KittycornBank/KittycornBank'
-import { KittycornDayData, KittycornPositionManager, LiquidityPosition } from '../../src/types/schema'
+import { EnableCollateral, IncreasePositionLiquidity, Repay } from '../../src/types/KittycornBank/KittycornBank'
+import {
+  BorrowAsset,
+  KittycornDayData,
+  KittycornPositionManager,
+  LiquidityPosition,
+  Position,
+} from '../../src/types/schema'
 import { ZERO_BI } from '../../src/utils/constants'
 import {
   invokePoolCreatedWithMockedEthCalls,
@@ -28,6 +35,7 @@ import {
   MOCK_EVENT,
   TEST_CONFIG,
   TEST_NETWORK,
+  testConfig,
   USDC_MAINNET_FIXTURE,
   USDC_WETH_05_MAINNET_POOL_FIXTURE,
   USDC_WETH_POOL_ID,
@@ -261,6 +269,26 @@ describe('Bank-held positions', () => {
     snapshot(3600, 0)
     assertHeld(['4'], '63.39352699')
   })
+
+  test('a held position whose LiquidityPosition or Pool is missing keeps its value and the others still sum', () => {
+    collateral(4, 1, true)
+    collateral(5, 2, true)
+    store.remove('LiquidityPosition', '4')
+    const lp5 = LiquidityPosition.load('5')!
+    lp5.pool = '0x00000000000000000000000000000000000000000000000000000000000000dd'
+    lp5.save()
+
+    // the Bank would answer, but without a pool key there is nothing to ask with
+    mockValue(4, BigInt.fromString('7000000000'))
+    mockValue(5, BigInt.fromString('50000000000'))
+    const block = snapshot(3600, 1)
+
+    assert.fieldEquals('BankHeldPosition', '4', 'valueUSD', '63.39352699')
+    assert.fieldEquals('BankHeldPosition', '5', 'valueUSD', '568.19779218')
+    assert.fieldEquals('BankHeldPosition', '4', 'valuedAtBlock', MOCK_EVENT.block.number.toString())
+    assertHeld(['4', '5'], '631.59131917')
+    assert.stringEquals(dayRow(block).bankCollateralUSD.toString(), '631.59131917')
+  })
 })
 
 describe('Bank-held positions after a liquidity change', () => {
@@ -332,5 +360,108 @@ describe('Bank-held positions after a liquidity change', () => {
 
     assert.notInStore('BankHeldPosition', '6')
     assertHeld(['4', '5'], '631.59131917')
+  })
+})
+
+const USDC = USDC_MAINNET_FIXTURE.address
+
+describe('Bank-held positions through a liquidation transaction', () => {
+  beforeEach(() => {
+    dataSourceMock.setNetwork(TEST_NETWORK)
+    invokePoolCreatedWithMockedEthCalls(MOCK_EVENT, TEST_CONFIG)
+    liquidityPosition(4)
+    liquidityPosition(5)
+    mockValue(4, VALUE_4)
+    mockValue(5, VALUE_5)
+    collateral(4, 1, true)
+    collateral(5, 2, true)
+
+    const position = new Position('5')
+    position.tokenId = BigInt.fromI32(5)
+    position.owner = OWNER.toHexString()
+    position.origin = OWNER.toHexString()
+    position.createdAtTimestamp = ZERO_BI
+    position.isLiquidated = false
+    position.isCollateral = true
+    position.isMigrated = false
+    position.save()
+
+    // positions 1 and 2 owe 400 and 600 USDC
+    const asset = new BorrowAsset(USDC)
+    asset.token = USDC
+    asset.totalSupply = ZERO_BI
+    asset.supplyAPY = ZERO_BI
+    asset.borrowAPY = ZERO_BI
+    asset.allowBorrow = true
+    asset.borrowFee = ZERO_BI
+    asset.totalBorrowAmount = BigInt.fromI32(1000)
+    asset.save()
+    const lp5 = LiquidityPosition.load('5')!
+    lp5.borrowToken = USDC
+    lp5.borrowAmount = BigInt.fromI32(600)
+    lp5.save()
+  })
+
+  afterEach(() => {
+    clearStore()
+    dataSourceMock.resetValues()
+  })
+
+  test('Repay then Liquidate in one block leaves the Bank debt and removes the position once', () => {
+    // a liquidation repays through _repay (Repay) and then emits Liquidate; the calls see the end-of-block state, where
+    // position 2 is deleted and only position 1's 400 is owed
+    createMockedFunction(MOCK_EVENT.address, 'getTotalDebtBalance', 'getTotalDebtBalance(address):(uint256)')
+      .withArgs([ethereum.Value.fromAddress(Address.fromString(USDC))])
+      .returns([ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(400))])
+    const deleted = changetype<ethereum.Tuple>([
+      ethereum.Value.fromUnsignedBigInt(ZERO_BI),
+      ethereum.Value.fromI32(0),
+      ethereum.Value.fromAddress(Address.zero()),
+      ethereum.Value.fromAddress(Address.zero()),
+      ethereum.Value.fromUnsignedBigInt(ZERO_BI),
+      ethereum.Value.fromAddress(Address.zero()),
+      ethereum.Value.fromUnsignedBigInt(ZERO_BI),
+    ])
+    createMockedFunction(
+      MOCK_EVENT.address,
+      'getKittycornPosition',
+      'getKittycornPosition(uint256):((uint256,uint8,address,address,uint256,address,uint256))',
+    )
+      .withArgs([ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(2))])
+      .returns([ethereum.Value.fromTuple(deleted)])
+
+    const config = testConfig()
+    config.bankPositionDebtFromChain = true
+    handleRepayHelper(
+      new Repay(
+        MOCK_EVENT.address,
+        MOCK_EVENT.logIndex,
+        MOCK_EVENT.transactionLogIndex,
+        MOCK_EVENT.logType,
+        MOCK_EVENT.block,
+        MOCK_EVENT.transaction,
+        [
+          new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(2))),
+          new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(Address.fromString(USDC))),
+          new ethereum.EventParam('repayAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(612))),
+          new ethereum.EventParam('repayFee', ethereum.Value.fromUnsignedBigInt(ZERO_BI)),
+        ],
+        MOCK_EVENT.receipt,
+      ),
+      config,
+    )
+    liquidate(5, 2)
+
+    assert.fieldEquals('BorrowAsset', USDC, 'totalBorrowAmount', '400')
+    assert.fieldEquals('LiquidityPosition', '5', 'borrowAmount', '0')
+    assert.fieldEquals('Position', '5', 'isLiquidated', 'true')
+    assert.entityCount('LiquidatePosition', 1)
+    assert.notInStore('BankHeldPosition', '5')
+    assertHeld(['4'], '63.39352699')
+    assert.stringEquals(dayRow(MOCK_EVENT.block).bankCollateralUSD.toString(), '63.39352699')
+
+    // a second removal of the same NFT in the block changes nothing
+    collateral(5, 2, false)
+    assertHeld(['4'], '63.39352699')
   })
 })

@@ -1,8 +1,12 @@
-import { BigDecimal, BigInt } from '@graphprotocol/graph-ts'
+import { Address, BigDecimal, BigInt, ethereum } from '@graphprotocol/graph-ts'
 import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, newMockEvent, test } from 'matchstick-as'
 
+import { handleRepayHelper } from '../../src/mappings/bank'
 import { handleKittycornDailySnapshot } from '../../src/mappings/dailySnapshot'
+import { Repay } from '../../src/types/KittycornBank/KittycornBank'
 import { KittycornDayData, KittycornPositionManager, Pool, PoolManager } from '../../src/types/schema'
+import { getSubgraphConfig } from '../../src/utils/chains'
+import { MOCK_EVENT } from '../handlers/constants'
 import {
   assertClose,
   BASE_SEPOLIA_KITTYCORN_PM,
@@ -148,6 +152,40 @@ describe('handleKittycornDailySnapshot', () => {
     handleKittycornDailySnapshot(newMockEvent().block)
 
     assert.stringEquals(KittycornDayData.load(dayId())!.volumeUSD.toString(), volumeBefore.toString())
+  })
+
+  test('keeps the volume, swap fees and borrow fees already recorded on the day', () => {
+    swap(TOKENIZED_POOL_ID, Q96, 0)
+    // a Repay with a 1 tUSDC fee; no BorrowAsset or BankPosition, so no Bank call
+    handleRepayHelper(
+      new Repay(
+        MOCK_EVENT.address,
+        MOCK_EVENT.logIndex,
+        MOCK_EVENT.transactionLogIndex,
+        MOCK_EVENT.logType,
+        MOCK_EVENT.block,
+        MOCK_EVENT.transaction,
+        [
+          new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1))),
+          new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(Address.fromString(TUSDC_ADDRESS))),
+          new ethereum.EventParam('repayAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(5000000))),
+          new ethereum.EventParam('repayFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1000000))),
+        ],
+        MOCK_EVENT.receipt,
+      ),
+      getSubgraphConfig(),
+    )
+    const before = KittycornDayData.load(dayId())!
+    assert.assertTrue(before.volumeUSD.gt(BigDecimal.zero()), 'setup: swap volume recorded')
+    assert.assertTrue(before.feesUSD.gt(BigDecimal.zero()), 'setup: swap fees recorded')
+    assert.assertTrue(before.borrowFeesUSD.gt(BigDecimal.zero()), 'setup: borrow fees recorded')
+
+    handleKittycornDailySnapshot(newMockEvent().block)
+
+    const after = KittycornDayData.load(dayId())!
+    assert.stringEquals(after.volumeUSD.toString(), before.volumeUSD.toString())
+    assert.stringEquals(after.feesUSD.toString(), before.feesUSD.toString())
+    assert.stringEquals(after.borrowFeesUSD.toString(), before.borrowFeesUSD.toString())
   })
 })
 
