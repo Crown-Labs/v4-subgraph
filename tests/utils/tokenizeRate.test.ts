@@ -60,6 +60,8 @@ function stablecoinIsToken0Config(): SubgraphConfig {
 
 // These tests price ETH from the tWETH/tUSDC pool, so they cover the share-rate correction of a tToken price pool
 // (getNativePriceInUSD). base-sepolia itself prices ETH from Circle USDC/WETH; see the last describe.
+// set before the config is read: this line runs when the test module loads, ahead of every beforeEach
+dataSourceMock.setNetwork(BASE_SEPOLIA_NETWORK)
 const CFG = tTokenReferenceConfig()
 
 describe('tToken pricing by vault share rate', () => {
