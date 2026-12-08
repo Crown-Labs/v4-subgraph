@@ -64,6 +64,9 @@ dataSources:
           file: ./abis/PositionManager.json
         - name: KittycornBank
           file: ./abis/KittycornBank.json
+        # the daily snapshot reprices tTokens with convertToAssets
+        - name: Tokenize
+          file: ./abis/Tokenize.json
       blockHandlers:
         - handler: handleKittycornDailySnapshot
           filter:

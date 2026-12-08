@@ -29,6 +29,7 @@ import { addBankHeldPosition, removeBankHeldPosition } from '../utils/bankHeldPo
 import { getSubgraphConfig, SubgraphConfig } from '../utils/chains'
 import { AAVE_ORACLE_BASE_CURRENCY_UNIT, ONE_BI, ZERO_BD, ZERO_BI } from '../utils/constants'
 import { updateKittycornDayData } from '../utils/intervalUpdates'
+import { registerKittycornPool, sumKittycornTotals } from '../utils/kittycornTotals'
 import { fetchTokenDecimals, fetchTokenName, fetchTokenSymbol, fetchTokenTotalSupply } from '../utils/token'
 
 export function handleConfigBorrowToken(event: SetConfigBorrowTokenEvent): void {
@@ -56,8 +57,8 @@ export function handleDisableCollateral(event: EnableCollateral): void {
   handleCollateralEnableDisable(event, false)
 }
 
-// The pool keeps its terms and stays configured: swap, modifyLiquidity and poolManager keep totalCollateralETH in
-// sync for every PoolAllowCollateral that exists, so only the flag changes.
+// The pool keeps its terms and stays configured: totalCollateralETH sums every registered pool that has a
+// PoolAllowCollateral (see sumKittycornTotals), so only the flag changes.
 export function handleDelistCollateral(event: DelistCollateral): void {
   const poolId = event.params.poolId.toHexString()
   const poolCollateral = PoolAllowCollateral.load(poolId)
@@ -260,21 +261,6 @@ export function handleSetConfigCollateralHelper(
   if (poolCollateral === null) {
     kittycornPositionManager.poolCount = kittycornPositionManager.poolCount.plus(ONE_BI)
     poolCollateral = new PoolAllowCollateral(poolId)
-    // handleSwap / handleModifyLiquidity keep totalCollateralETH equal to the summed TVL of every configured
-    // pool by subtracting the pool's previous TVL and adding the new one. A pool that already holds
-    // liquidity when it is configured must therefore be added here, or its first later event subtracts a
-    // value that was never added.
-    if (pool !== null && pool.totalValueLockedETH.gt(ZERO_BD)) {
-      const bundle = Bundle.load('1')
-      kittycornPositionManager.totalCollateralETH = kittycornPositionManager.totalCollateralETH.plus(
-        pool.totalValueLockedETH,
-      )
-      kittycornPositionManager.totalCollateralUSD = kittycornPositionManager.totalCollateralETH.times(
-        bundle !== null ? bundle.ethPriceUSD : ZERO_BD,
-      )
-    }
-    kittycornPositionManager.save()
-    updateKittycornDayData(event.block, kittycornPositionManagerAddress)
   }
   if (pool !== null) {
     poolCollateral.pool = pool.id
@@ -284,6 +270,14 @@ export function handleSetConfigCollateralHelper(
   poolCollateral.liquidationThreshold = event.params.liquidationThreshold
   poolCollateral.liquidationFee = event.params.liquidationDiscount
   poolCollateral.save()
+
+  // after poolCollateral.save(): the totals are summed from the stored PoolAllowCollateral, so a pool that already
+  // holds liquidity counts at once
+  const bundle = Bundle.load('1')
+  registerKittycornPool(kittycornPositionManager, poolId)
+  sumKittycornTotals(kittycornPositionManager, bundle !== null ? bundle.ethPriceUSD : ZERO_BD)
+  kittycornPositionManager.save()
+  updateKittycornDayData(event.block, kittycornPositionManagerAddress)
 }
 
 export function handleConfigBorrowTokenHelper(

@@ -615,12 +615,15 @@ type KittycornPositionManager @entity {
   totalVolumeUSD: BigDecimal!
   # total swap fees all time in USD
   totalFeesUSD: BigDecimal!
-  # TVL derived in USD
+  # summed TVL of the kittycornPools flagged isKittycornLiquidity, at current token prices
   totalValueLockedETH: BigDecimal!
   totalValueLockedUSD: BigDecimal!
-  # summed TVL of every collateral-enabled pool, not what the Bank holds (see bankCollateralUSD)
+  # summed TVL of the kittycornPools configured as collateral, not what the Bank holds (see bankCollateralUSD)
   totalCollateralETH: BigDecimal!
   totalCollateralUSD: BigDecimal!
+  # every pool flagged isKittycornLiquidity or configured with SetConfigCollateral. The two totals above are summed
+  # over it, and every pool in it is revalued at current prices when ethPriceUSD moves and at each daily snapshot poll
+  kittycornPools: [Pool!]!
   # positions the Bank holds now, revalued with getPositionValue at every daily snapshot poll
   bankHeldPositions: [BankHeldPosition!]!
   # sum of BankHeldPosition.valueUSD: the Bank's collateral, which is also everything it supplies

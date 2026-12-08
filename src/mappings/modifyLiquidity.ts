@@ -23,6 +23,7 @@ import {
   updateTokenHourData,
   updateUniswapDayData,
 } from '../utils/intervalUpdates'
+import { registerKittycornPool, sumKittycornTotals } from '../utils/kittycornTotals'
 import { getAmount0, getAmount1 } from '../utils/liquidityMath/liquidityAmounts'
 import { applyTokenizeDerivedETH, calculateAmountUSD } from '../utils/pricing'
 import { createTick } from '../utils/tick'
@@ -90,20 +91,8 @@ export function handleModifyLiquidityHelper(
 
     const amountUSD = calculateAmountUSD(amount0, amount1, token0.derivedETH, token1.derivedETH, bundle.ethPriceUSD)
 
-    // reset tvl aggregates until new amounts calculated. The Kittycorn aggregate holds the full TVL of every
-    // pool flagged isKittycornLiquidity, so subtract by that flag (whoever sent this event), not by sender:
-    // the flag is still false on the pool's first Kittycorn event, when nothing has been added yet.
+    // reset tvl aggregates until new amounts calculated
     poolManager.totalValueLockedETH = poolManager.totalValueLockedETH.minus(pool.totalValueLockedETH)
-    if (pool.isKittycornLiquidity) {
-      kittycornPositionManager.totalValueLockedETH = kittycornPositionManager.totalValueLockedETH.minus(
-        pool.totalValueLockedETH,
-      )
-    }
-    if (poolCollateral !== null) {
-      kittycornPositionManager.totalCollateralETH = kittycornPositionManager.totalCollateralETH.minus(
-        pool.totalValueLockedETH,
-      )
-    }
 
     // update globals
     poolManager.txCount = poolManager.txCount.plus(ONE_BI)
@@ -159,24 +148,6 @@ export function handleModifyLiquidityHelper(
       }
     }
 
-    if (pool.isKittycornLiquidity) {
-      kittycornPositionManager.totalValueLockedETH = kittycornPositionManager.totalValueLockedETH.plus(
-        pool.totalValueLockedETH,
-      )
-      kittycornPositionManager.totalValueLockedUSD = kittycornPositionManager.totalValueLockedETH.times(
-        bundle.ethPriceUSD,
-      )
-    }
-
-    if (poolCollateral !== null) {
-      kittycornPositionManager.totalCollateralETH = kittycornPositionManager.totalCollateralETH.plus(
-        pool.totalValueLockedETH,
-      )
-      kittycornPositionManager.totalCollateralUSD = kittycornPositionManager.totalCollateralETH.times(
-        bundle.ethPriceUSD,
-      )
-    }
-
     const transaction = loadTransaction(event)
     const modifyLiquidity = new ModifyLiquidity(transaction.id.toString() + '-' + event.logIndex.toString())
     modifyLiquidity.transaction = transaction.id
@@ -223,11 +194,17 @@ export function handleModifyLiquidityHelper(
 
     // persist before the interval updates: they re-load Pool / PoolManager from the store, so saving
     // afterwards would leave every day/hour row (liquidity, tvlUSD, txCount) one event behind
-    kittycornPositionManager.save()
     token0.save()
     token1.save()
     pool.save()
     poolManager.save()
+    // after pool.save(): the totals are summed from the stored pools. Whoever sent this event, a pool once flagged
+    // keeps counting its full TVL.
+    if (pool.isKittycornLiquidity || poolCollateral !== null) {
+      registerKittycornPool(kittycornPositionManager, pool.id)
+      sumKittycornTotals(kittycornPositionManager, bundle.ethPriceUSD)
+    }
+    kittycornPositionManager.save()
 
     updateUniswapDayData(event, poolManagerAddress)
     updatePoolDayData(event.params.id.toHexString(), event)
