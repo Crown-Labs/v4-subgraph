@@ -159,6 +159,30 @@ dataSources:
           handler: handleWithdrawMargin
         - event: CollectPositionFees(indexed uint256,indexed uint256,uint256,uint256)
           handler: handleCollectPositionFees
+  - kind: ethereum/contract
+    name: KittycornTrend
+    network: base-sepolia
+    source:
+      abi: KittycornTrend
+      # not deployed yet: the address and start block of the trend source go here and in networks.json
+      address: "0x0000000000000000000000000000000000000000"
+      startBlock: 68942889
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      file: ./src/mappings/index.ts
+      entities:
+        - Trend
+        - TrendDayData
+      abis:
+        - name: KittycornTrend
+          file: ./abis/KittycornTrend.json
+      eventHandlers:
+        - event: TrendSeeded(indexed address,uint256,uint256,uint256)
+          handler: handleTrendSeeded
+        - event: TrendUpdated(indexed address,uint256,uint256,uint256,uint256)
+          handler: handleTrendUpdated
 # Strategy vaults have no factory: handleStrategyVaultInit creates one of each template per configured vault. Every
 # handler here and on KittycornBank may read the vault, its strategy account, the Bank or a token, so the three share
 # one ABI list.

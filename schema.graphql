@@ -838,6 +838,46 @@ type StrategyVaultAccount @entity {
   lastRequestTimestamp: BigInt!
 }
 
+# ───── Trend source: KittycornTrend, the daily averages the hedge and long strategies take their direction from ─────
+# One contract serves every token. Each token has the 12-day and 26-day exponential moving averages of one Bank oracle
+# price per UTC day; the trend is up while the fast average is above the slow one.
+
+# A token's trend as the contract holds it: id = token address.
+type Trend @entity {
+  id: ID!
+  # KittycornTrend contract
+  source: Bytes!
+  # last UTC day (unix time / 86400) whose close the averages include
+  day: BigInt!
+  # USD with 18 decimals: the oracle's 8 decimals times the contract's SCALE of 1e10
+  fast: BigInt!
+  slow: BigInt!
+  # fast > slow
+  uptrend: Boolean!
+  updatedAtTimestamp: BigInt!
+  updatedAtBlock: BigInt!
+}
+
+# One UTC day of a token's trend: id = <token>-<day>. The days up to the seed come from the closes given to seed(),
+# read from that transaction's input; later days are the oracle prices the contract took. A day nobody updated on has
+# the price of the next update, as in the contract.
+type TrendDayData @entity(immutable: true) {
+  id: ID!
+  token: Bytes!
+  day: BigInt!
+  # start of the day, unix seconds
+  date: BigInt!
+  # the day's close as the averages took it: USD with 8 decimals
+  price: BigInt!
+  # USD with 18 decimals; null on the first days of a history, before the average has its whole period
+  fast: BigInt
+  slow: BigInt
+  # fast > slow; null while slow is
+  uptrend: Boolean
+  # true for a day of the seeded history
+  seeded: Boolean!
+}
+
 # The next two are internal to the strategy mappings; the API does not query them.
 
 # One per configured strategy account, written with the vault's templates at the Bank's start block.

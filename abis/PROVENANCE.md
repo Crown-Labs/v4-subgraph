@@ -41,6 +41,13 @@
 - `FeeAccrued(uint256 managementShare, uint256 performanceShare, uint256 highWaterMark, uint256 totalAssets, uint256 totalSupply)` has five values and `CashSwapped` exists only from `3b35e48` on. A vault built from an earlier revision emits a three-value `FeeAccrued` under another topic, which this manifest does not match.
 - Not subscribed: `Approval`, `OperatorSet`, `RedeemRequestsRestricted`, `FeeRecipientSet`, the ownership events and the strategy's `KeeperSet`.
 
+## KittycornTrend.json
+
+- Source: `Crown-Labs/kittycorn-contracts` branch `feat/ktc-bonds` at `4f92c6c` (head of PR #72; the contract is `src/strategy/KittycornTrend.sol` from PR #69 at `6aa0632`). Not deployed to base-sepolia yet: the manifest's `KittycornTrend` address is a placeholder until it is.
+- The file is the unmodified ABI of that build (25 entries): `jq '.abi' out/KittycornTrend.sol/KittycornTrend.json > abis/KittycornTrend.json`.
+- Events the manifest subscribes to: `TrendSeeded(address indexed token, uint256 day, uint256 fast, uint256 slow)` and `TrendUpdated(address indexed token, uint256 day, uint256 price, uint256 fast, uint256 slow)`. The ownership events are not subscribed.
+- `TrendSeeded` does not carry the closes. `src/mappings/trend.ts` reads them from the input of the transaction, which works while `seed(address,uint256[],uint256)` (selector `0xe52b284b`) is called directly by an account, as the deploy script does. A seed sent through another contract leaves the token without a daily history before the seed day.
+
 ## Tokenize.json
 
 - Source: `Crown-Labs/kittycorn-contracts` at `83888e7`, the same revision and build as `KittycornBank.json` above (Foundry `forge 1.6.0-nightly` `1962f8b`, solc `0.8.26+commit.8a97fa7a`, `test/` and `script/` removed).
