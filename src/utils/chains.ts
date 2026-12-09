@@ -203,7 +203,7 @@ export function getSubgraphConfig(): SubgraphConfig {
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
       kittycornPositionManagerAddress: '0x0a10bae30c75ed4f7aff26cce5f0e9a98859ce95',
       kittycornMigratorAddress: '0x15d62bbfcc9ca383edaee31960f37ade26ed894f',
-      // deployed 2026-12-08 against the Bank above (kittycorn-contracts db901d0)
+      // deployed 2026-12-09 against the Bank above (kittycorn-contracts 4f92c6c)
       strategyVaults: [
         ['0xa747a288a0deebcfd074d9fb1dfc337d06088312', '0x392f0b23ddd32373dc81977dd19cd8e82208ee0f'], // kcETHHEDGE
         ['0x9c9cc055f0a176aa4bf4ae74736c25e152adf0eb', '0x7c16fcfbb2998365fc8fcfb1da31a415dd6854b6'], // kcETHLONG
