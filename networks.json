@@ -11,6 +11,10 @@
     "KittycornBank": {
       "address": "0xf0E778F51865B9c3bCbfE2B59aD19A12d6d1a0Fc",
       "startBlock": 365457583
+    },
+    "KittycornStrategyInit": {
+      "address": "0xf0E778F51865B9c3bCbfE2B59aD19A12d6d1a0Fc",
+      "startBlock": 365457583
     }
   },
   "base-sepolia": {
@@ -25,6 +29,10 @@
     "KittycornBank": {
       "address": "0x9624C5BEfd2F649805E279b152e21985590c1A47",
       "startBlock": 68942889
+    },
+    "KittycornStrategyInit": {
+      "address": "0x9624C5BEfd2F649805E279b152e21985590c1A47",
+      "startBlock": 69073001
     }
   }
 }

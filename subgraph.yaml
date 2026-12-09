@@ -117,10 +117,6 @@ dataSources:
         - name: KittycornStrategy
           file: ./abis/KittycornStrategy.json
       blockHandlers:
-        # at the Bank's start block: creates the strategy vault templates below from the list in src/utils/chains.ts
-        - handler: handleStrategyVaultInit
-          filter:
-            kind: once
         - handler: handleStrategyVaultHourlySnapshot
           filter:
             kind: polling
@@ -159,9 +155,33 @@ dataSources:
           handler: handleWithdrawMargin
         - event: CollectPositionFees(indexed uint256,indexed uint256,uint256,uint256)
           handler: handleCollectPositionFees
-# Strategy vaults have no factory: handleStrategyVaultInit creates one of each template per configured vault. Every
-# handler here and on KittycornBank may read the vault, its strategy account, the Bank or a token, so the three share
-# one ABI list.
+  # Strategy vaults have no factory: at this data source's start block handleStrategyVaultInit creates one of each
+  # template below per vault listed in src/utils/chains.ts. The start block is before the first vault exists, so no
+  # event is missed, and it is after the block a grafted deployment starts from, where a `once` handler at the Bank's
+  # start block would never run.
+  - kind: ethereum/contract
+    name: KittycornStrategyInit
+    network: arbitrum-one
+    source:
+      abi: KittycornBank
+      address: "0xf0E778F51865B9c3bCbfE2B59aD19A12d6d1a0Fc"
+      startBlock: 365457583
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      file: ./src/mappings/index.ts
+      entities:
+        - StrategyAccount
+      abis:
+        - name: KittycornBank
+          file: ./abis/KittycornBank.json
+      blockHandlers:
+        - handler: handleStrategyVaultInit
+          filter:
+            kind: once
+# Every handler of the templates and of KittycornBank may read the vault, its strategy account, the Bank or a token, so
+# the three share one ABI list.
 templates:
   - kind: ethereum/contract
     name: KittycornVault
