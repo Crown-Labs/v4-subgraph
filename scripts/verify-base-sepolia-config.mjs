@@ -85,11 +85,6 @@ const strategyVaults = [
 
 const bankManifest = networks.KittycornBank.address.toLowerCase()
 check(bankManifest === bankConst, `Bank: networks.json ${bankManifest} vs chains.ts ${bankConst}`)
-const strategyInit = networks.KittycornStrategyInit
-check(
-  strategyInit.address.toLowerCase() === bankManifest,
-  `KittycornStrategyInit: networks.json ${strategyInit.address.toLowerCase()} vs the Bank ${bankManifest}`,
-)
 const pmManifest = networks.PositionManager.address.toLowerCase()
 check(
   pmManifest === positionManagerConfig,
@@ -190,15 +185,6 @@ if (!configOnly) {
     check(vaultStrategy === strategy, `strategy vault ${vault}: strategy() ${vaultStrategy} vs chains.ts ${strategy}`)
     check(vaultBank === bankConst, `strategy vault ${vault}: bank() ${vaultBank} vs the configured Bank ${bankConst}`)
     check(strategyVault === vault, `strategy account ${strategy}: vault() ${strategyVault} vs chains.ts ${vault}`)
-    // the templates are created at KittycornStrategyInit's start block: an event before it would be missed
-    for (const contract of [vault, strategy]) {
-      const { creation_transaction_hash: hash } = await getJson(`/addresses/${contract}`)
-      const { block_number: created } = await getJson(`/transactions/${hash}`)
-      check(
-        strategyInit.startBlock < created,
-        `KittycornStrategyInit startBlock ${strategyInit.startBlock} is before ${contract}'s creation block ${created}`,
-      )
-    }
   }
 }
 

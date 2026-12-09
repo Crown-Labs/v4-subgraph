@@ -9,4 +9,3 @@ tests/.latest.json
 
 data
 .env
-subgraph.graft.yaml

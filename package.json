@@ -18,7 +18,6 @@
     "remove-feat:arbitrum-one": "source .env && graph remove --node https://subgraph.0xnode.cloud/deploy/ kittycorn-arbitrum-one/v4-subgraph-features --access-token $DEPLOY_KEY",
     "deploy:ormi:arbitrum-one": ". ./.env && graph deploy --node https://api.subgraph.ormilabs.com/deploy --ipfs https://api.subgraph.ormilabs.com/ipfs -l ${VERSION_LABEL:-v0.0.1} --network arbitrum-one kittycorn-arbitrum-one --deploy-key $ORMI_DEPLOY_KEY",
     "deploy:ormi:base-sepolia": ". ./.env && graph deploy --node https://api.subgraph.ormilabs.com/deploy --ipfs https://api.subgraph.ormilabs.com/ipfs -l ${VERSION_LABEL:-v0.0.1} --network base-sepolia kittycorn-base-sepolia --deploy-key $ORMI_DEPLOY_KEY",
-    "deploy:ormi:base-sepolia:graft": ". ./.env && node scripts/graft-manifest.mjs && graph deploy --node https://api.subgraph.ormilabs.com/deploy --ipfs https://api.subgraph.ormilabs.com/ipfs -l ${VERSION_LABEL:-v0.0.1} --network base-sepolia kittycorn-base-sepolia subgraph.graft.yaml --deploy-key $ORMI_DEPLOY_KEY",
     "deploy:local": "graph deploy --node http://localhost:8020 --ipfs http://localhost:5001 -l 0.0.1 --network base-sepolia v4-subgraph",
     "create:local": "graph create --node http://localhost:8020 v4-subgraph",
     "remove:local": "graph remove --node http://localhost:8020 v4-subgraph",
