@@ -17,9 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 All deployments (except `deploy:local`) require a `.env` file with `DEPLOY_KEY` (0xnode) or `ORMI_DEPLOY_KEY` (Ormi):
 
-- `yarn deploy:arbitrum-one` - Deploy `kittycorn-arbitrum-one/v4-subgraph` to 0xnode (network `arbitrum-one`); needs `DEPLOY_KEY`
-- `yarn deploy:ormi:arbitrum-one` - Deploy `kittycorn-arbitrum-one` to Ormi 0xGraph (network `arbitrum-one`); needs `ORMI_DEPLOY_KEY` in `.env`, optional `VERSION_LABEL` (default `v0.0.1`)
-- `yarn deploy:ormi:base-sepolia` - Deploy `kittycorn-base-sepolia` to Ormi 0xGraph (network `base-sepolia`, chainId 84532); same `ORMI_DEPLOY_KEY` / `VERSION_LABEL`
+- `yarn deploy:ormi:base-sepolia` - Deploy `kittycorn-base-sepolia` to Ormi 0xGraph (network `base-sepolia`, chainId 84532); needs `ORMI_DEPLOY_KEY` in `.env`, optional `VERSION_LABEL` (default `v0.0.1`)
 - `yarn deploy:local` - Deploy to local graph node (http://localhost:8020)
 
 For new deployments, first run the corresponding `create:*` command.
@@ -29,11 +27,11 @@ For new deployments, first run the corresponding `create:*` command.
 1. Put `BASE_SEPOLIA_RPC_URL=<your RPC URL>` in `.env` (see `example.env`). It must be an **archive** RPC: PoolManager starts at block 19088197, and the public `sepolia.base.org` node prunes old state. `docker compose` reads `.env` and refuses to start if the variable is missing.
 2. `docker compose up -d` (postgres is pinned to 16; postgres 18+ moved its data dir and breaks the `./data/postgres` mount)
 3. `yarn codegen`
-4. `yarn create:local:base-sepolia && yarn deploy:local:base-sepolia`. `graph deploy --network` rewrites `subgraph.yaml` with base-sepolia addresses, so check `git diff subgraph.yaml` before committing.
+4. `yarn create:local:base-sepolia && yarn deploy:local:base-sepolia`. `subgraph.yaml` carries the base-sepolia addresses and start blocks of `networks.json`; `graph deploy --network` writes the file again and drops comments, so restore it with `git checkout -- subgraph.yaml` before committing.
 5. Query at http://localhost:8000/subgraphs/name/v4-subgraph-base-sepolia. Follow indexing with `docker compose logs -f graph-node`.
 6. Reset: `docker compose down && rm -rf ./data` (on Linux the files are root-owned, so use `sudo rm -rf ./data`)
 
-On Apple Silicon, graph-node only ships `linux/amd64` images, so the compose file sets `platform: linux/amd64` and Docker runs it under emulation. It is slower but works. The compose file only configures the `base-sepolia` provider; to run arbitrum-one locally, add an `arbitrum-one:<url>` entry to the `ethereum` env var, separated by a space.
+On Apple Silicon, graph-node only ships `linux/amd64` images, so the compose file sets `platform: linux/amd64` and Docker runs it under emulation. It is slower but works. The compose file configures the `base-sepolia` provider.
 
 ## Architecture Overview
 
@@ -62,7 +60,7 @@ This is a Uniswap V4 subgraph modified for Kittycorn, tracking DEX activity and 
 
 4. **Strategy vaults** (`KittycornVault` and `KittycornStrategy`, two templates)
 
-   - Nothing on chain announces a strategy vault, so the list is config: `strategyVaults` in `src/utils/chains.ts`, as `[vault, strategy account]` pairs (empty on arbitrum-one). `handleStrategyVaultInit`, a `once` block handler on the KittycornBank data source, creates one `KittycornVault` and one `KittycornStrategy` template per pair at the Bank's start block, before either contract is deployed, so no event is missed. Changing the list requires a full re-index. Templates keep the manifest valid for `--network arbitrum-one`, which has no vaults
+   - Nothing on chain announces a strategy vault, so the list is config: `strategyVaults` in `src/utils/chains.ts`, as `[vault, strategy account]` pairs. `handleStrategyVaultInit`, a `once` block handler on the KittycornBank data source, creates one `KittycornVault` and one `KittycornStrategy` template per pair at the Bank's start block, before either contract is deployed, so no event is missed. Changing the list requires a full re-index. Templates keep the manifest valid for `--network arbitrum-one`, which has no vaults
    - `StrategyVault` is created the first time the vault contract answers (`symbol()` reverts on an address without code), by its first event or by the hourly poll. Its fields then start at the values of a freshly deployed vault
    - `StrategyVault.totalAssets` / `totalSupply` / `sharePrice` follow the vault's own events. `FeeAccrued` reports the vault before the supply change of its own transaction (before a deposit's mint, before a funded redemption's burn), so the `Deposit` or `RedeemFunded` that follows adds or removes its assets, and the share token's mint and burn `Transfer`s move the supply. An empty vault has no share price: `sharePrice` is 1 and no hour row is written
    - `StrategyVaultAccount` is per vault and wallet. Requested shares move by `Transfer` into the vault's own address (its redemption escrow), which is never an account or a holder; a request and its claim belong to the controller, not to the share owner
@@ -91,12 +89,12 @@ When the Bank is redeployed, update each of these. `node scripts/verify-base-sep
 - `whitelistTokens` in `chains.ts` (checked only that every tToken in `tokenizes` is listed).
 - `abis/KittycornBank.json`, refreshed as described in `abis/PROVENANCE.md` (not checked).
 - `strategyVaults` in `chains.ts` (checked that the addresses are distinct; live: each vault's `strategy()` and `bank()` and each strategy account's `vault()` agree with the config). The vaults can be replaced without a new Bank; a new pair still needs a full re-index. `abis/KittycornVault.json` and `abis/KittycornStrategy.json` must match the deployed revision (not checked): a vault built before kittycorn-contracts `3b35e48` emits a three-value `FeeAccrued` with another topic and is indexed without totals.
-- `subgraph.yaml` is shared by both networks and subscribes to both `LiquidatePosition` (arbitrum-one's Bank) and `Liquidate` (base-sepolia's Bank); keep both until arbitrum-one is redeployed. It also subscribes to `SettleBadDebt`, which only the new Bank emits (not checked).
+- `subgraph.yaml` subscribes to both `LiquidatePosition` (the old arbitrum-one Bank's event, legacy) and `Liquidate` (base-sepolia's Bank). The first can go together with the arbitrum-one config in `chains.ts`. It also subscribes to `SettleBadDebt`, which only the new Bank emits (not checked).
 
 ### Deploying to base-sepolia and checking the result
 
 1. Before: `node scripts/verify-base-sepolia-config.mjs` (the config against the chain), `yarn build`, `yarn lint`, `yarn test:no-tty`.
-2. Deploy: `VERSION_LABEL=<label> yarn deploy:ormi:base-sepolia`. `graph deploy --network` rewrites `subgraph.yaml` for base-sepolia; restore it with `git checkout -- subgraph.yaml`. Every new version indexes again from the PoolManager's start block, so wait until it has synced.
+2. Deploy: `VERSION_LABEL=<label> yarn deploy:ormi:base-sepolia`. `graph deploy --network` writes `subgraph.yaml` again from `networks.json` and drops comments while doing so; restore it with `git checkout -- subgraph.yaml`. Every new version indexes again from the PoolManager's start block, so wait until it has synced.
 3. After, once the new version has synced: `node scripts/verify-strategy-index.mjs <graphql url of the deployment>`. It is read-only. For every vault in `strategyVaults` it reads the index as of its own head block and compares it with the chain at that block:
    - the vault's static fields, and its event-tracked values against `totalSupply()`, `pendingRedeemShare()`, `reservedAsset()`, `highWaterMark()`, the cumulative fee shares, and the strategy's `positionId()`, `tokenId()` and `executionLossRatio()`
    - every account row against `balanceOf` and `redemption()`
@@ -123,7 +121,7 @@ When the Bank is redeployed, update each of these. `node scripts/verify-base-sep
 
 ### Supported Networks
 
-Only `arbitrum-one` and `base-sepolia` are configured (`src/utils/chains.ts` throws `Unsupported Network` for anything else).
+Only `base-sepolia` is deployed: the arbitrum-one deploy scripts, its `networks.json` entry and `subgraph-features.yaml` are gone, and `subgraph.yaml` holds base-sepolia's values. `src/utils/chains.ts` still has the arbitrum-one config (and throws `Unsupported Network` for anything else): the handler tests run on it (`TEST_NETWORK` in `tests/handlers/constants.ts`), and it selects the legacy code paths (event arithmetic for position debt, `tokenizeRateFromVault: false`, no pool allowlist). Removing it means moving those tests to base-sepolia and deleting the legacy paths.
 
 ### Adding New Chains
 

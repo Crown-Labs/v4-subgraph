@@ -8,11 +8,11 @@ features:
 dataSources:
   - kind: ethereum/contract
     name: PoolManager
-    network: arbitrum-one
+    network: base-sepolia
     source:
       abi: PoolManager
-      address: "0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32"
-      startBlock: 297842872
+      address: "0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408"
+      startBlock: 19088197
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -44,11 +44,11 @@ dataSources:
           handler: handleSwap
   - kind: ethereum/contract
     name: PositionManager
-    network: arbitrum-one
+    network: base-sepolia
     source:
       abi: PositionManager
-      address: "0x0989f4a52CC70099392b38e3D405e4F515D12630"
-      startBlock: 365457617
+      address: "0x0a10BaE30c75eD4F7AFf26cCE5f0e9a98859ce95"
+      startBlock: 68942894
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -71,7 +71,7 @@ dataSources:
         - handler: handleKittycornDailySnapshot
           filter:
             kind: polling
-            # blocks, not seconds: 12 minutes on Base Sepolia (0.2-second blocks), 15 minutes on Arbitrum
+            # blocks, not seconds: 12 minutes on Base Sepolia (0.2-second blocks)
             every: 3600
       eventHandlers:
         - event: Subscription(indexed uint256,indexed address)
@@ -82,11 +82,11 @@ dataSources:
           handler: handleTransfer
   - kind: ethereum/contract
     name: KittycornBank
-    network: arbitrum-one
+    network: base-sepolia
     source:
       abi: KittycornBank
-      address: "0xf0E778F51865B9c3bCbfE2B59aD19A12d6d1a0Fc"
-      startBlock: 365457583
+      address: "0x9624C5BEfd2F649805E279b152e21985590c1A47"
+      startBlock: 68942889
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -165,7 +165,7 @@ dataSources:
 templates:
   - kind: ethereum/contract
     name: KittycornVault
-    network: arbitrum-one
+    network: base-sepolia
     source:
       abi: KittycornVault
     mapping:
@@ -208,7 +208,7 @@ templates:
           handler: handleStrategyVaultPaused
   - kind: ethereum/contract
     name: KittycornStrategy
-    network: arbitrum-one
+    network: base-sepolia
     source:
       abi: KittycornStrategy
     mapping:
