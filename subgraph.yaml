@@ -164,9 +164,9 @@ dataSources:
     network: base-sepolia
     source:
       abi: KittycornTrend
-      # not deployed yet: the address and start block of the trend source go here and in networks.json
-      address: "0x0000000000000000000000000000000000000000"
-      startBlock: 68942889
+      # created in block 69509120; the same address and block are in networks.json
+      address: "0xA7E719435045da864666390526E035b26FC71a89"
+      startBlock: 69509120
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7

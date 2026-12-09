@@ -43,7 +43,7 @@
 
 ## KittycornTrend.json
 
-- Source: `Crown-Labs/kittycorn-contracts` branch `feat/ktc-bonds` at `4f92c6c` (head of PR #72; the contract is `src/strategy/KittycornTrend.sol` from PR #69 at `6aa0632`). Not deployed to base-sepolia yet: the manifest's `KittycornTrend` address is a placeholder until it is.
+- Source: `Crown-Labs/kittycorn-contracts` branch `feat/ktc-bonds` at `4f92c6c` (head of PR #72; the contract is `src/strategy/KittycornTrend.sol` from PR #69 at `6aa0632`). Deployed to base-sepolia on 9 Dec 2026 at `0xA7E719435045da864666390526E035b26FC71a89` (created in block 69509120, WETH seeded in block 69509125), with the three strategy vaults that read it.
 - The file is the unmodified ABI of that build (25 entries): `jq '.abi' out/KittycornTrend.sol/KittycornTrend.json > abis/KittycornTrend.json`.
 - Events the manifest subscribes to: `TrendSeeded(address indexed token, uint256 day, uint256 fast, uint256 slow)` and `TrendUpdated(address indexed token, uint256 day, uint256 price, uint256 fast, uint256 slow)`. The ownership events are not subscribed.
 - `TrendSeeded` does not carry the closes. `src/mappings/trend.ts` reads them from the input of the transaction, which works while `seed(address,uint256[],uint256)` (selector `0xe52b284b`) is called directly by an account, as the deploy script does. A seed sent through another contract leaves the token without a daily history before the seed day.

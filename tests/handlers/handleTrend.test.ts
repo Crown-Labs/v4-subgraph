@@ -4,6 +4,7 @@ import { afterEach, assert, clearStore, describe, newMockEvent, test } from 'mat
 import { handleTrendSeededHelper, handleTrendUpdatedHelper } from '../../src/mappings/trend'
 import { TrendSeeded, TrendUpdated } from '../../src/types/KittycornTrend/KittycornTrend'
 import { TrendDayData } from '../../src/types/schema'
+import { BASE_SEPOLIA_SEED_INPUT } from './trendSeedInput'
 
 const TREND = '0x65131072cc185b9319072abc04774afa5ecfdf47'
 const WETH = '0x4200000000000000000000000000000000000006'
@@ -57,15 +58,15 @@ function seedInput(): Bytes {
   return Bytes.fromHexString(SEED_SELECTOR + encoded.toHexString().slice(2 + 64))
 }
 
-function seeded(input: Bytes): TrendSeeded {
+function seeded(input: Bytes, day: i32 = DAY, fast: string = SEED_FAST, slow: string = SEED_SLOW): TrendSeeded {
   const event = changetype<TrendSeeded>(newMockEvent())
   event.address = Address.fromString(TREND)
   event.transaction.input = input
   event.parameters = [
     new ethereum.EventParam('token', ethereum.Value.fromAddress(Address.fromString(WETH))),
-    new ethereum.EventParam('day', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(DAY))),
-    new ethereum.EventParam('fast', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(SEED_FAST))),
-    new ethereum.EventParam('slow', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(SEED_SLOW))),
+    new ethereum.EventParam('day', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(day))),
+    new ethereum.EventParam('fast', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(fast))),
+    new ethereum.EventParam('slow', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(slow))),
   ]
   return event
 }
@@ -120,6 +121,39 @@ describe('KittycornTrend', () => {
     assert.fieldEquals('Trend', WETH, 'fast', SEED_FAST)
     assert.fieldEquals('Trend', WETH, 'slow', SEED_SLOW)
     assert.fieldEquals('Trend', WETH, 'uptrend', 'true')
+  })
+
+  test('reads the history out of the seed transaction that Base Sepolia mined', () => {
+    // what the contract holds after it: average(WETH) and the TrendSeeded event
+    const day = 20795
+    const fast = '1530662039439201586360'
+    const slow = '1678421959987009648680'
+    handleTrendSeededHelper(seeded(Bytes.fromHexString(BASE_SEPOLIA_SEED_INPUT), day, fast, slow))
+
+    assert.entityCount('TrendDayData', 399)
+    const first = dayId(day - 398)
+    assert.fieldEquals('TrendDayData', first, 'price', '342429000000')
+    assert.fieldEquals('TrendDayData', first, 'fast', 'null')
+    // the 12th and the 26th close, computed apart from this code with the contract's integer arithmetic
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 11), 'price', '309529000000')
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 11), 'fast', '3347340833333333333333')
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 11), 'slow', 'null')
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 25), 'price', '299126000000')
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 25), 'fast', '3004528984267094987093')
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 25), 'slow', '3134120000000000000000')
+    assert.fieldEquals('TrendDayData', dayId(day - 398 + 25), 'uptrend', 'false')
+    // the last close ends on the contract's own averages
+    assert.fieldEquals('TrendDayData', dayId(day), 'price', '142918000000')
+    assert.fieldEquals('TrendDayData', dayId(day), 'date', (day * 86400).toString())
+    assert.fieldEquals('TrendDayData', dayId(day), 'fast', fast)
+    assert.fieldEquals('TrendDayData', dayId(day), 'slow', slow)
+    assert.fieldEquals('TrendDayData', dayId(day), 'uptrend', 'false')
+    assert.fieldEquals('TrendDayData', dayId(day), 'seeded', 'true')
+
+    assert.fieldEquals('Trend', WETH, 'day', day.toString())
+    assert.fieldEquals('Trend', WETH, 'fast', fast)
+    assert.fieldEquals('Trend', WETH, 'slow', slow)
+    assert.fieldEquals('Trend', WETH, 'uptrend', 'false')
   })
 
   test('adds a row for every day an update takes in, with the price of that update', () => {

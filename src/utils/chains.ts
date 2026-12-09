@@ -205,9 +205,9 @@ export function getSubgraphConfig(): SubgraphConfig {
       kittycornMigratorAddress: '0x15d62bbfcc9ca383edaee31960f37ade26ed894f',
       // deployed 2026-12-08 against the Bank above (kittycorn-contracts db901d0)
       strategyVaults: [
-        ['0xa02b014b8f80ec09192549666a593224a9c4048a', '0xe890cb6886198b552cf75f8328c272451a269b28'], // kcETHHEDGE
-        ['0x9013ff23db6dab69bb951492e26defa3ec447b5e', '0x135282c995d3161b889a34abcb1227359a24fe6c'], // kcETHLONG
-        ['0x7a34cd530baf61235616276ceab81800f6536793', '0x660a46ea6cb3f57f3513ed36e7a55a093943917f'], // kcETHHOLD
+        ['0xa747a288a0deebcfd074d9fb1dfc337d06088312', '0x392f0b23ddd32373dc81977dd19cd8e82208ee0f'], // kcETHHEDGE
+        ['0x9c9cc055f0a176aa4bf4ae74736c25e152adf0eb', '0x7c16fcfbb2998365fc8fcfb1da31a415dd6854b6'], // kcETHLONG
+        ['0xc1d57b09428f17234e0436806e71bc9966010ee0', '0x7ef763f74f53c893267db0cab35ece4b2e58dc0e'], // kcETHHOLD
       ],
     }
   } else {
