@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 All deployments (except `deploy:local`) require a `.env` file with `DEPLOY_KEY` (0xnode) or `ORMI_DEPLOY_KEY` (Ormi):
 
-- `yarn deploy:ormi:base-sepolia` - Deploy `kittycorn-base-sepolia` to Ormi 0xGraph (network `base-sepolia`, chainId 84532); needs `ORMI_DEPLOY_KEY` in `.env`, optional `VERSION_LABEL` (default `v0.0.1`)
+- `yarn deploy:ormi:base-sepolia` - Deploy `kittycorn-base-sepolia` to Ormi 0xGraph (network `base-sepolia`, chainId 84532); needs `ORMI_DEPLOY_KEY` (or `DEPLOY_KEY`) in `.env`, optional `VERSION_LABEL` (default `v0.0.1`)
 - `yarn deploy:local` - Deploy to local graph node (http://localhost:8020)
 
 For new deployments, first run the corresponding `create:*` command.
