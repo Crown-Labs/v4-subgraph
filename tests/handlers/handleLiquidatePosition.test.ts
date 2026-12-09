@@ -133,6 +133,9 @@ describe('handleLiquidatePosition', () => {
     liquidityPosition.tickUpper = BigInt.fromI32(600)
     liquidityPosition.liquidity = BigInt.fromI32(1)
     liquidityPosition.borrowAmount = BigInt.fromI32(0)
+    liquidityPosition.marginShare = BigInt.fromI32(0)
+    liquidityPosition.collectedFees0 = BigInt.fromI32(0)
+    liquidityPosition.collectedFees1 = BigInt.fromI32(0)
     liquidityPosition.save()
   })
 

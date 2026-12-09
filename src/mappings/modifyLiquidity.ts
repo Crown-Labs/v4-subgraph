@@ -233,6 +233,9 @@ export function handleModifyLiquidityHelper(
         liquidityPosition.tickUpper = modifyLiquidity.tickUpper
         liquidityPosition.liquidity = ZERO_BI
         liquidityPosition.borrowAmount = ZERO_BI
+        liquidityPosition.marginShare = ZERO_BI
+        liquidityPosition.collectedFees0 = ZERO_BI
+        liquidityPosition.collectedFees1 = ZERO_BI
       }
 
       // Accumulate liquidity

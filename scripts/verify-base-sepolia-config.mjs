@@ -9,6 +9,8 @@ const SET_CONFIG_TOKENIZE = topic0('SetConfigTokenize(address,address,address)')
 const REMOVE_CONFIG_TOKENIZE = topic0('RemoveConfigTokenize(address,address,address)')
 const INITIALIZE = topic0('Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)')
 const BLOCKSCOUT = 'https://base-sepolia.blockscout.com/api/v2'
+// the public node, for the three view calls that check each strategy vault
+const PUBLIC_RPC = 'https://sepolia.base.org'
 
 const getJson = async path => {
   const res = await fetch(`${BLOCKSCOUT}${path}`)
@@ -77,6 +79,9 @@ const tokenizePairs = [
   ...captureList(block, 'tokenizes').matchAll(/\[\s*'(0x[0-9a-fA-F]{40})',\s*'(0x[0-9a-fA-F]{40})'\s*\]/g),
 ].map(m => [m[1].toLowerCase(), m[2].toLowerCase()])
 const tokenizes = tokenizePairs.map(pair => pair.join('/'))
+const strategyVaults = [
+  ...captureList(block, 'strategyVaults').matchAll(/\[\s*'(0x[0-9a-fA-F]{40})',\s*'(0x[0-9a-fA-F]{40})'\s*\]/g),
+].map(m => [m[1].toLowerCase(), m[2].toLowerCase()])
 
 const bankManifest = networks.KittycornBank.address.toLowerCase()
 check(bankManifest === bankConst, `Bank: networks.json ${bankManifest} vs chains.ts ${bankConst}`)
@@ -88,6 +93,12 @@ check(
 
 for (const [tToken] of tokenizePairs)
   check(whitelistTokens.includes(tToken), `tokenizes tToken ${tToken} is in whitelistTokens`)
+
+const strategyAddresses = strategyVaults.flat()
+check(
+  new Set(strategyAddresses).size === strategyAddresses.length,
+  `strategyVaults lists ${strategyVaults.length} vault(s) with distinct vault and strategy addresses`,
+)
 
 if (!configOnly) {
   for (const name of ['KittycornBank', 'PositionManager']) {
@@ -146,6 +157,34 @@ if (!configOnly) {
         `(configured: ${stablecoins.includes(stable)}) against wrapped native ${native} (expected ${wrappedNative})`,
     )
     console.log(`     price pool initialized at block ${parseInt(initialize.blockNumber, 16)}`)
+  }
+
+  // each strategy vault names its strategy account and the configured Bank, and the account names the vault back
+  const view = async (to, signature) => {
+    const res = await fetch(PUBLIC_RPC, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{ to, data: topic0(signature).slice(0, 10) }, 'latest'],
+      }),
+    })
+    if (!res.ok) throw new Error(`the public node answered ${res.status} for ${signature} on ${to}`)
+    const { result } = await res.json()
+    // an address without code, or without that function, answers no address
+    return typeof result === 'string' && result.length === 66 ? address(result) : 'no answer'
+  }
+  for (const [vault, strategy] of strategyVaults) {
+    const [vaultStrategy, vaultBank, strategyVault] = [
+      await view(vault, 'strategy()'),
+      await view(vault, 'bank()'),
+      await view(strategy, 'vault()'),
+    ]
+    check(vaultStrategy === strategy, `strategy vault ${vault}: strategy() ${vaultStrategy} vs chains.ts ${strategy}`)
+    check(vaultBank === bankConst, `strategy vault ${vault}: bank() ${vaultBank} vs the configured Bank ${bankConst}`)
+    check(strategyVault === vault, `strategy account ${strategy}: vault() ${strategyVault} vs chains.ts ${vault}`)
   }
 }
 

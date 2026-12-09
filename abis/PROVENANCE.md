@@ -23,6 +23,24 @@
   - Once `SetLiquidationProtocolFee` is set on a pool, `Liquidate.liquidateRepayAmount` includes the protocol fee and `surplusAmount` is net of it. The fee itself (`PayLiquidationProtocolFee`) and credited surpluses (`CreditSurplus`) are not indexed. No `SetLiquidationProtocolFee` has been emitted on the 2026-12-03 Bank, so the fee is 0 today.
   - other renamed or added events the manifest does not subscribe to are not handled.
 
+- Compared on 2026-12-08 with the ABI built from `db901d0` (the head of PR #72 that the strategy vaults below come from): identical apart from the hand-appended `LiquidatePosition`, so the file is unchanged.
+
+## KittycornVault.json and KittycornStrategy.json
+
+- Source: `Crown-Labs/kittycorn-contracts` branch `feat/ktc-bonds` at `db901d0` (head of PR #72, stacked on #71 and #69). The three base-sepolia strategy vaults deployed on 2026-12-08 (`strategyVaults` in `src/utils/chains.ts`) were deployed from this revision.
+- Built with Foundry `forge 1.4.4-stable`, solc `0.8.26` (the repository's `via_ir` profile). The files are the `abi` arrays of that build's own output, unmodified:
+
+  ```bash
+  jq '.abi' out/KittycornVault.sol/KittycornVault.json > abis/KittycornVault.json
+  jq '.abi' out/KittycornStrategy.sol/KittycornStrategy.json > abis/KittycornStrategy.json
+  ```
+
+- `KittycornVault.json` (99 entries) is the base vault. The Hold vault (`HoldVault`) adds four views (`accountReference`, `marketToken`, `pendingReference`, `referenceMarket`) and no event, so the one ABI serves the three vaults.
+- `KittycornStrategy.json` (43 entries) is the base strategy account. The three policy contracts add their `rebalance` function (and `exposureBps`) and no event, so the one ABI serves the three strategies.
+- Events the manifest subscribes to. Vault: `Transfer`, `Deposit`, `Withdraw`, `RedeemRequest`, `RedeemCanceled`, `RedeemFunded`, `StrategyFunded`, `FeeAccrued`, `Paused`. Strategy: `LiquidityChanged`, `Rebalanced`, `CashReturned`, `CashSwapped`, `ExecutionLossCharged`, `ExecutionLossReset`.
+- `FeeAccrued(uint256 managementShare, uint256 performanceShare, uint256 highWaterMark, uint256 totalAssets, uint256 totalSupply)` has five values and `CashSwapped` exists only from `3b35e48` on. A vault built from an earlier revision emits a three-value `FeeAccrued` under another topic, which this manifest does not match.
+- Not subscribed: `Approval`, `OperatorSet`, `RedeemRequestsRestricted`, `FeeRecipientSet`, the ownership events and the strategy's `KeeperSet`.
+
 ## Tokenize.json
 
 - Source: `Crown-Labs/kittycorn-contracts` at `83888e7`, the same revision and build as `KittycornBank.json` above (Foundry `forge 1.6.0-nightly` `1962f8b`, solc `0.8.26+commit.8a97fa7a`, `test/` and `script/` removed).

@@ -75,6 +75,11 @@ export class SubgraphConfig {
 
   // address of the kittycorn migrator contract
   kittycornMigratorAddress: string
+
+  // Kittycorn strategy vaults as [vault, strategy account] pairs (KittycornVault and its KittycornStrategy). Nothing
+  // on chain announces a vault, so both contracts are watched from the Bank's start block through this list.
+  // Changing it requires a full re-index.
+  strategyVaults: Array<string[]>
 }
 
 export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x9624c5befd2f649805e279b152e21985590c1a47'
@@ -150,6 +155,7 @@ export function getSubgraphConfig(): SubgraphConfig {
       bankPositionDebtFromChain: false,
       kittycornPositionManagerAddress: '0x0989f4a52cc70099392b38e3d405e4f515d12630',
       kittycornMigratorAddress: '0xc78c603644b59ccbc869fa36b72ade24c9e04c40',
+      strategyVaults: [],
     }
   } else if (selectedNetwork == BASE_SEPOLIA_NETWORK_NAME) {
     return {
@@ -197,6 +203,12 @@ export function getSubgraphConfig(): SubgraphConfig {
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
       kittycornPositionManagerAddress: '0x0a10bae30c75ed4f7aff26cce5f0e9a98859ce95',
       kittycornMigratorAddress: '0x15d62bbfcc9ca383edaee31960f37ade26ed894f',
+      // deployed 2026-12-08 against the Bank above (kittycorn-contracts db901d0)
+      strategyVaults: [
+        ['0xa02b014b8f80ec09192549666a593224a9c4048a', '0xe890cb6886198b552cf75f8328c272451a269b28'], // kcETHHEDGE
+        ['0x9013ff23db6dab69bb951492e26defa3ec447b5e', '0x135282c995d3161b889a34abcb1227359a24fe6c'], // kcETHLONG
+        ['0x7a34cd530baf61235616276ceab81800f6536793', '0x660a46ea6cb3f57f3513ed36e7a55a093943917f'], // kcETHHOLD
+      ],
     }
   } else {
     throw new Error('Unsupported Network')

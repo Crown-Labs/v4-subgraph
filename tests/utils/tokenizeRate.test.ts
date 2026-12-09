@@ -59,9 +59,8 @@ function stablecoinIsToken0Config(): SubgraphConfig {
 }
 
 // These tests price ETH from the tWETH/tUSDC pool, so they cover the share-rate correction of a tToken price pool
-// (getNativePriceInUSD). base-sepolia itself prices ETH from Circle USDC/WETH; see the last describe.
-const CFG = tTokenReferenceConfig()
-
+// (getNativePriceInUSD). base-sepolia itself prices ETH from Circle USDC/WETH; see the last describe. Each test builds the
+// config itself: a module-level getSubgraphConfig() runs before beforeEach sets the network and aborts the whole run.
 describe('tToken pricing by vault share rate', () => {
   beforeEach(() => {
     dataSourceMock.setNetwork(BASE_SEPOLIA_NETWORK)
@@ -75,9 +74,9 @@ describe('tToken pricing by vault share rate', () => {
 
   test('tWETH derivedETH is the WETH rate and tUSDC is the USDC price times its rate', () => {
     mockYieldingVaults()
-    initializeTwethTusdcPool(CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
 
-    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, CFG)
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, tTokenReferenceConfig())
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assert.fieldEquals('Token', TWETH_ADDRESS, 'derivedETH', '1.01')
@@ -90,9 +89,9 @@ describe('tToken pricing by vault share rate', () => {
 
   test('a tUSDC rate of 1.00000016193 is read at full precision, not rounded to 1', () => {
     mockTokenizeRateProbe(TUSDC_ADDRESS, 6, '1000000161930000000')
-    initializeTwethTusdcPool(CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
 
-    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, CFG)
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, tTokenReferenceConfig())
 
     const tUsdcUSD = Token.load(TUSDC_ADDRESS)!.derivedETH.times(Bundle.load('1')!.ethPriceUSD)
     assert.assertTrue(
@@ -103,10 +102,10 @@ describe('tToken pricing by vault share rate', () => {
 
   test('a swap on a non-reference tToken pool prices both sides at underlying times rate', () => {
     mockYieldingVaults()
-    initializeTwethTusdcPool(CFG)
-    initializePool(TOKENIZED_POOL_ID, TUSDC_ADDRESS, TWETH_ADDRESS, Q96, 0, CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
+    initializePool(TOKENIZED_POOL_ID, TUSDC_ADDRESS, TWETH_ADDRESS, Q96, 0, tTokenReferenceConfig())
 
-    swap(TOKENIZED_POOL_ID, Q96, 0, '-1000000', '500000000000000', CFG)
+    swap(TOKENIZED_POOL_ID, Q96, 0, '-1000000', '500000000000000', tTokenReferenceConfig())
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assert.fieldEquals('Token', TWETH_ADDRESS, 'derivedETH', '1.01')
@@ -120,9 +119,9 @@ describe('tToken pricing by vault share rate', () => {
   test('a reverting vault prices the tTokens at the underlying, so an outage does not zero them', () => {
     mockTokenizeRateReverts(TUSDC_ADDRESS, 6)
     mockTokenizeRateReverts(TWETH_ADDRESS, 18)
-    initializeTwethTusdcPool(CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
 
-    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, CFG)
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, tTokenReferenceConfig())
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assert.fieldEquals('Token', TWETH_ADDRESS, 'derivedETH', '1')
@@ -132,7 +131,7 @@ describe('tToken pricing by vault share rate', () => {
   test('ethPriceUSD is the pool price times rateStable over rateWrapped', () => {
     mockYieldingVaults()
 
-    initializeTwethTusdcPool(CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
 
     assertBetween(Pool.load(TWETH_TUSDC_POOL_ID)!.token1Price, '1447.91', '1447.92', 'pool token1Price')
     assertBetween(Bundle.load('1')!.ethPriceUSD, '1462.25', '1462.26', 'ethPriceUSD')
@@ -140,9 +139,9 @@ describe('tToken pricing by vault share rate', () => {
 
   test('one tUSDC is worth 1.02 USD and one tWETH 1.01 times the ETH price', () => {
     mockYieldingVaults()
-    initializeTwethTusdcPool(CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
 
-    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, CFG)
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, tTokenReferenceConfig())
 
     const ethPriceUSD = Bundle.load('1')!.ethPriceUSD
     assertBetween(Token.load(TUSDC_ADDRESS)!.derivedETH.times(ethPriceUSD), '1.0199999', '1.0200001', 'tUSDC USD')
@@ -166,10 +165,10 @@ describe('tToken pricing by vault share rate', () => {
 
   test('a swap in the reference pool keeps applying both rates to the new price', () => {
     mockYieldingVaults()
-    initializeTwethTusdcPool(CFG)
-    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
+    modifyLiquidity(TWETH_TUSDC_POOL_ID, SOME_SENDER, tTokenReferenceConfig())
 
-    swapTwethTusdcPool(CFG)
+    swapTwethTusdcPool(tTokenReferenceConfig())
 
     assertBetween(Bundle.load('1')!.ethPriceUSD, '1716.82', '1716.85', 'ethPriceUSD')
     assertBetween(
@@ -184,7 +183,7 @@ describe('tToken pricing by vault share rate', () => {
     mockTokenizeRateReverts(TUSDC_ADDRESS, 6)
     mockTokenizeRateReverts(TWETH_ADDRESS, 18)
 
-    initializeTwethTusdcPool(CFG)
+    initializeTwethTusdcPool(tTokenReferenceConfig())
 
     assert.fieldEquals('Bundle', '1', 'ethPriceUSD', Pool.load(TWETH_TUSDC_POOL_ID)!.token1Price.toString())
   })

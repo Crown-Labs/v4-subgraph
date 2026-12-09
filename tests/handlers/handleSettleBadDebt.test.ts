@@ -124,6 +124,9 @@ describe('handleSettleBadDebt', () => {
     liquidityPosition.tickUpper = BigInt.fromI32(600)
     liquidityPosition.liquidity = BigInt.fromI32(1)
     liquidityPosition.borrowAmount = BigInt.fromI32(1000)
+    liquidityPosition.marginShare = BigInt.fromI32(0)
+    liquidityPosition.collectedFees0 = BigInt.fromI32(0)
+    liquidityPosition.collectedFees1 = BigInt.fromI32(0)
     liquidityPosition.save()
 
     mockTotalDebt(600)
@@ -141,6 +144,9 @@ describe('handleSettleBadDebt', () => {
     liquidityPosition.tickUpper = BigInt.fromI32(600)
     liquidityPosition.liquidity = BigInt.fromI32(1)
     liquidityPosition.borrowAmount = BigInt.fromI32(1000)
+    liquidityPosition.marginShare = BigInt.fromI32(0)
+    liquidityPosition.collectedFees0 = BigInt.fromI32(0)
+    liquidityPosition.collectedFees1 = BigInt.fromI32(0)
     liquidityPosition.save()
 
     mockTotalDebt(0)
