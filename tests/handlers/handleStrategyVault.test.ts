@@ -89,8 +89,8 @@ import {
 } from './constants'
 
 // The kcETHHEDGE shape: USDC deposits (6 decimals), 12-decimal shares, WETH exposure, a tWETH/tUSDC collateral pool.
-const VAULT = '0xa02b014b8f80ec09192549666a593224a9c4048a'
-const STRATEGY = '0xe890cb6886198b552cf75f8328c272451a269b28'
+const VAULT = '0xa747a288a0deebcfd074d9fb1dfc337d06088312'
+const STRATEGY = '0x392f0b23ddd32373dc81977dd19cd8e82208ee0f'
 const USDC = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'
 const WETH = '0x4200000000000000000000000000000000000006'
 const TUSDC = '0x952e7d89639433d0ba55eb6691a40da24e50fb80'
@@ -1436,23 +1436,23 @@ describe('strategy vault templates on the real configs', () => {
     // kcETHHEDGE, kcETHLONG, kcETHHOLD
     assert.dataSourceExists('KittycornVault', VAULT)
     assert.dataSourceExists('KittycornStrategy', STRATEGY)
-    assert.dataSourceExists('KittycornVault', '0x9013ff23db6dab69bb951492e26defa3ec447b5e')
-    assert.dataSourceExists('KittycornStrategy', '0x135282c995d3161b889a34abcb1227359a24fe6c')
-    assert.dataSourceExists('KittycornVault', '0x7a34cd530baf61235616276ceab81800f6536793')
-    assert.dataSourceExists('KittycornStrategy', '0x660a46ea6cb3f57f3513ed36e7a55a093943917f')
+    assert.dataSourceExists('KittycornVault', '0x9c9cc055f0a176aa4bf4ae74736c25e152adf0eb')
+    assert.dataSourceExists('KittycornStrategy', '0x7c16fcfbb2998365fc8fcfb1da31a415dd6854b6')
+    assert.dataSourceExists('KittycornVault', '0xc1d57b09428f17234e0436806e71bc9966010ee0')
+    assert.dataSourceExists('KittycornStrategy', '0x7ef763f74f53c893267db0cab35ece4b2e58dc0e')
     assert.entityCount('StrategyAccount', 3)
     assert.fieldEquals('StrategyAccount', STRATEGY, 'vault', VAULT)
     assert.fieldEquals(
       'StrategyAccount',
-      '0x135282c995d3161b889a34abcb1227359a24fe6c',
+      '0x7c16fcfbb2998365fc8fcfb1da31a415dd6854b6',
       'vault',
-      '0x9013ff23db6dab69bb951492e26defa3ec447b5e',
+      '0x9c9cc055f0a176aa4bf4ae74736c25e152adf0eb',
     )
     assert.fieldEquals(
       'StrategyAccount',
-      '0x660a46ea6cb3f57f3513ed36e7a55a093943917f',
+      '0x7ef763f74f53c893267db0cab35ece4b2e58dc0e',
       'vault',
-      '0x7a34cd530baf61235616276ceab81800f6536793',
+      '0xc1d57b09428f17234e0436806e71bc9966010ee0',
     )
   })
 

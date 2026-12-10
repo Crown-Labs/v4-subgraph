@@ -11,6 +11,10 @@
     "KittycornBank": {
       "address": "0x9624C5BEfd2F649805E279b152e21985590c1A47",
       "startBlock": 68942889
+    },
+    "KittycornTrend": {
+      "address": "0xA7E719435045da864666390526E035b26FC71a89",
+      "startBlock": 69509120
     }
   }
 }
