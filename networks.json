@@ -1,30 +1,20 @@
 {
-  "arbitrum-one": {
-    "PoolManager": {
-      "address": "0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32",
-      "startBlock": 297842872
-    },
-    "PositionManager": {
-      "address": "0x0989f4a52CC70099392b38e3D405e4F515D12630",
-      "startBlock": 365457617
-    },
-    "KittycornBank": {
-      "address": "0xf0E778F51865B9c3bCbfE2B59aD19A12d6d1a0Fc",
-      "startBlock": 365457583
-    }
-  },
   "base-sepolia": {
     "PoolManager": {
       "address": "0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408",
       "startBlock": 19088197
     },
     "PositionManager": {
-      "address": "0xd74e9C7d8299A54173DB52E9E5d976050196a625",
-      "startBlock": 63766074
+      "address": "0x0a10BaE30c75eD4F7AFf26cCE5f0e9a98859ce95",
+      "startBlock": 68942894
     },
     "KittycornBank": {
-      "address": "0x421Cb4490c79727EC961c8fD214a98474425BDdE",
-      "startBlock": 63766069
+      "address": "0x9624C5BEfd2F649805E279b152e21985590c1A47",
+      "startBlock": 68942889
+    },
+    "KittycornTrend": {
+      "address": "0xA7E719435045da864666390526E035b26FC71a89",
+      "startBlock": 69509120
     }
   }
 }

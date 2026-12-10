@@ -1,7 +1,9 @@
-import { BigDecimal, BigInt } from '@graphprotocol/graph-ts'
+import { Address, BigDecimal, BigInt, log } from '@graphprotocol/graph-ts'
 
+import { Tokenize } from '../types/PoolManager/Tokenize'
 import { exponentToBigDecimal, safeDiv } from '../utils/index'
 import { Bundle, Pool, Token } from './../types/schema'
+import { SubgraphConfig } from './chains'
 import { ADDRESS_ZERO, ONE_BD, ZERO_BD, ZERO_BI } from './constants'
 import { NativeTokenDetails } from './nativeTokenDetails'
 
@@ -23,13 +25,25 @@ export function sqrtPriceX96ToTokenPrices(
   return [price0, price1]
 }
 
-export function getNativePriceInUSD(stablecoinWrappedNativePoolId: string, stablecoinIsToken0: boolean): BigDecimal {
-  const stablecoinWrappedNativePool = Pool.load(stablecoinWrappedNativePoolId)
-  if (stablecoinWrappedNativePool !== null) {
-    return stablecoinIsToken0 ? stablecoinWrappedNativePool.token0Price : stablecoinWrappedNativePool.token1Price
-  } else {
+/** USD per native token, from the stablecoin / wrapped-native pool, with any tToken share rates factored out. */
+export function getNativePriceInUSD(config: SubgraphConfig): BigDecimal {
+  const pool = Pool.load(config.stablecoinWrappedNativePoolId)
+  if (pool === null) {
     return ZERO_BD
   }
+  const token0 = Token.load(pool.token0)!
+  const token1 = Token.load(pool.token1)!
+  const stablecoin = config.stablecoinIsToken0 ? token0 : token1
+  const wrappedNative = config.stablecoinIsToken0 ? token1 : token0
+  const price = config.stablecoinIsToken0 ? pool.token0Price : pool.token1Price
+  return safeDiv(price.times(getShareRate(stablecoin, config)), getShareRate(wrappedNative, config))
+}
+
+function getShareRate(token: Token, config: SubgraphConfig): BigDecimal {
+  if (getTokenizeUnderlyingAddress(token.id, config.tokenizes) === null) {
+    return ONE_BD
+  }
+  return getTokenizeRate(token, config.tokenizeRateFromVault)
 }
 
 /**
@@ -141,25 +155,73 @@ export function calculateAmountUSD(
   return amount0.times(token0DerivedETH.times(ethPriceUSD)).plus(amount1.times(token1DerivedETH.times(ethPriceUSD)))
 }
 
+// convertToAssets rounds down, so asking about one share resolves the rate only to 1 / 10^decimals (1e-6 for a
+// 6-decimal tToken). Asking about 10^12 times as many shares resolves it 10^12 times finer, because convertToAssets
+// is linear apart from that rounding.
+const RATE_PROBE_EXTRA_DECIMALS: u8 = 12
+
+/** The share amount asked of convertToAssets to read a tToken's rate: 10^(decimals + 12). */
+export function tokenizeRateProbe(decimals: i32): BigInt {
+  return BigInt.fromI32(10).pow((decimals as u8) + RATE_PROBE_EXTRA_DECIMALS)
+}
+
 /**
- * derivedETH for a tokenize token. The underlying's stored derivedETH is only refreshed when a pool
- * containing the underlying itself is swapped, so copying it would pin the tokenize token to a
- * stale native price (observed: tUSDC priced at ~$2 while ethPriceUSD had moved). Recompute it from
- * the current Bundle instead. Stablecoin and wrapped-native underlyings need no Token entity at all;
- * other underlyings fall back to findNativePerToken over their whitelisted pools. Returns null when
- * the token is not a tokenize token or (for the fallback) its underlying Token does not exist yet.
+ * What one tokenize share is worth in its underlying, read from the vault because Aave yield accrues without
+ * any Tokenize event. 1 when the vault call reverts.
  */
-export function getTokenizeDerivedETH(
-  tokenizeAddress: string,
-  tokenizeConfig: Array<string[]>,
+export function getTokenizeRate(token: Token, tokenizeRateFromVault: boolean): BigDecimal {
+  if (!tokenizeRateFromVault) {
+    return ONE_BD
+  }
+  const probe = tokenizeRateProbe(token.decimals.toI32())
+  const assets = Tokenize.bind(Address.fromString(token.id)).try_convertToAssets(probe)
+  if (assets.reverted) {
+    log.warning('convertToAssets reverted for tokenize {}, using rate 1', [token.id])
+    return ONE_BD
+  }
+  return assets.value.toBigDecimal().div(probe.toBigDecimal())
+}
+
+/**
+ * derivedETH for a tokenize token: the underlying's derivedETH times the vault share rate. The underlying's
+ * stored derivedETH is only refreshed when a pool containing the underlying itself is swapped, so copying it
+ * would pin the tokenize token to a stale native price (observed: tUSDC priced at ~$2 while ethPriceUSD had
+ * moved). Recompute it from the current Bundle instead. Stablecoin and wrapped-native underlyings need no
+ * Token entity at all; other underlyings fall back to findNativePerToken over their whitelisted pools.
+ * Returns null when the token is not a tokenize token or (for the fallback) its underlying Token does not
+ * exist yet.
+ */
+export function getTokenizeDerivedETH(token: Token, config: SubgraphConfig): BigDecimal | null {
+  const underlyingAddress = getTokenizeUnderlyingAddress(token.id, config.tokenizes)
+  if (underlyingAddress === null) {
+    return null
+  }
+  const underlyingDerivedETH = getUnderlyingDerivedETH(
+    underlyingAddress,
+    config.wrappedNativeAddress,
+    config.stablecoinAddresses,
+    config.minimumNativeLocked,
+  )
+  if (underlyingDerivedETH === null) {
+    return null
+  }
+  return underlyingDerivedETH.times(getTokenizeRate(token, config.tokenizeRateFromVault))
+}
+
+/** Sets token.derivedETH from getTokenizeDerivedETH; leaves it untouched when that returns null. */
+export function applyTokenizeDerivedETH(token: Token, config: SubgraphConfig): void {
+  const derivedETH = getTokenizeDerivedETH(token, config)
+  if (derivedETH !== null) {
+    token.derivedETH = derivedETH
+  }
+}
+
+function getUnderlyingDerivedETH(
+  underlyingAddress: string,
   wrappedNativeAddress: string,
   stablecoinAddresses: string[],
   minimumNativeLocked: BigDecimal,
 ): BigDecimal | null {
-  const underlyingAddress = getTokenizeUnderlyingAddress(tokenizeAddress, tokenizeConfig)
-  if (underlyingAddress === null) {
-    return null
-  }
   if (underlyingAddress == wrappedNativeAddress || underlyingAddress == ADDRESS_ZERO) {
     return ONE_BD
   }
@@ -202,6 +264,32 @@ export function refreshStablecoinDerivedETH(
   }
 }
 
+/**
+ * A tokenize token's derivedETH is its underlying's times the vault rate, and a stablecoin underlying's derivedETH is
+ * 1 / ethPriceUSD, but only events in the tToken's own pools rewrite it. A tToken outside the price pool (on base-sepolia
+ * every tToken) then shows rate * ethNow / ethAtItsLastEvent in USD (observed: ~$1.05 after +5% ETH). Call this with
+ * refreshStablecoinDerivedETH whenever ethPriceUSD changes: one convertToAssets call per tToken where
+ * tokenizeRateFromVault. Tokens in `skip` are the ones the caller holds and saves itself. Returns the ids it repriced.
+ */
+export function refreshTokenizeDerivedETH(config: SubgraphConfig, ethPriceUSD: BigDecimal, skip: string[]): string[] {
+  const refreshed: string[] = []
+  for (let i = 0; i < config.tokenizes.length; i++) {
+    const address = config.tokenizes[i][0].toLowerCase()
+    if (skip.includes(address)) {
+      continue
+    }
+    const token = Token.load(address)
+    if (token === null) {
+      continue
+    }
+    applyTokenizeDerivedETH(token, config)
+    token.totalValueLockedUSD = token.totalValueLocked.times(token.derivedETH).times(ethPriceUSD)
+    token.save()
+    refreshed.push(address)
+  }
+  return refreshed
+}
+
 /** Lowercase underlying address for a tokenize token, or null when the address is not a tokenize token. */
 export function getTokenizeUnderlyingAddress(tokenizeAddress: string, tokenizeConfig: Array<string[]>): string | null {
   const tokenizeAddressLower = tokenizeAddress.toLowerCase()
@@ -211,9 +299,4 @@ export function getTokenizeUnderlyingAddress(tokenizeAddress: string, tokenizeCo
     }
   }
   return null
-}
-
-export function getTokenizeRefToken(tokenizeAddress: string, tokenizeConfig: Array<string[]>): Token | null {
-  const underlyingAddress = getTokenizeUnderlyingAddress(tokenizeAddress, tokenizeConfig)
-  return underlyingAddress === null ? null : Token.load(underlyingAddress)
 }

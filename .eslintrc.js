@@ -2,6 +2,8 @@ require('@uniswap/eslint-config/load')
 
 module.exports = {
   extends: ['@uniswap/eslint-config/node'],
+  // src/types is written by `graph codegen` and is not ours to lint
+  ignorePatterns: ['src/types/', 'build/'],
   rules: {
     '@typescript-eslint/no-inferrable-types': 'off',
     'import/no-unused-modules': 'off',

@@ -85,7 +85,7 @@ function createSetConfigCollateralEvent(poolId: string): SetConfigCollateralEven
       new ethereum.EventParam('allowCollateral', ethereum.Value.fromBoolean(true)),
       new ethereum.EventParam('maxLTV', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(7000))),
       new ethereum.EventParam('liquidationThreshold', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(8000))),
-      new ethereum.EventParam('liquidationFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
+      new ethereum.EventParam('liquidationDiscount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
     ],
     MOCK_EVENT.receipt,
   )
@@ -150,7 +150,7 @@ describe('handleSwap', () => {
 
     handleSwapHelper(SWAP_EVENT, TEST_CONFIG)
 
-    const newEthPrice = getNativePriceInUSD(USDC_WETH_POOL_ID, true)
+    const newEthPrice = getNativePriceInUSD(TEST_CONFIG)
     const newPoolPrices = sqrtPriceX96ToTokenPrices(
       SWAP_FIXTURE.sqrtPriceX96,
       token0,
