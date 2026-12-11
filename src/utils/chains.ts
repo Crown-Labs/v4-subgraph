@@ -1,11 +1,21 @@
 import { Address, BigDecimal, BigInt, dataSource } from '@graphprotocol/graph-ts'
 
+import {
+  BASE_BANK_ADDRESS,
+  BASE_MIGRATOR_ADDRESS,
+  BASE_POSITION_MANAGER_ADDRESS,
+  BASE_REFERENCE_POOL_ID,
+  BASE_STABLECOIN_IS_TOKEN0,
+  baseStrategyVaults,
+  baseTokenizes,
+} from './baseDeployment'
 import { NativeTokenDetails } from './nativeTokenDetails'
 import { StaticTokenDefinition } from './staticTokenDefinition'
 
 // assemblyscript does not support string enums, hence these constants
 const ARBITRUM_ONE_NETWORK_NAME = 'arbitrum-one'
 const BASE_SEPOLIA_NETWORK_NAME = 'base-sepolia'
+const BASE_NETWORK_NAME = 'base'
 // Note: All token and pool addresses should be lowercased!
 export class SubgraphConfig {
   // deployment address
@@ -209,6 +219,45 @@ export function getSubgraphConfig(): SubgraphConfig {
         ['0x9c9cc055f0a176aa4bf4ae74736c25e152adf0eb', '0x7c16fcfbb2998365fc8fcfb1da31a415dd6854b6'], // kcETHLONG
         ['0xc1d57b09428f17234e0436806e71bc9966010ee0', '0x7ef763f74f53c893267db0cab35ece4b2e58dc0e'], // kcETHHOLD
       ],
+    }
+  } else if (selectedNetwork == BASE_NETWORK_NAME) {
+    // One Kittycorn deployment on Base or a fork of it. Its addresses come from the deployment manifest through
+    // scripts/base-deployment.mjs, which writes src/utils/baseDeployment.ts.
+    const tokenizes = baseTokenizes()
+    const whitelistTokens: string[] = ['0x0000000000000000000000000000000000000000'] // Native ETH
+    for (let i = 0; i < tokenizes.length; i++) {
+      whitelistTokens.push(tokenizes[i][0])
+      whitelistTokens.push(tokenizes[i][1])
+    }
+    return {
+      poolManagerAddress: '0x498581ff718922c3f8e6a244956af099b2652b2b',
+      // tWETH / tUSDC, the deployment's own pool: pools older than the deployment are not indexed, so no Uniswap
+      // pool of plain USDC and WETH can serve. getNativePriceInUSD factors the two share rates out.
+      stablecoinWrappedNativePoolId: BASE_REFERENCE_POOL_ID,
+      stablecoinIsToken0: BASE_STABLECOIN_IS_TOKEN0,
+      wrappedNativeAddress: '0x4200000000000000000000000000000000000006', // WETH
+      minimumNativeLocked: BigDecimal.fromString('0'),
+      stablecoinAddresses: [
+        '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', // USDC
+      ],
+      whitelistTokens,
+      tokenizes,
+      tokenizeRateFromVault: true,
+      tokenOverrides: [],
+      poolsToSkip: [],
+      restrictPoolsToKnownTokens: true, // Kittycorn-only deployment; see src/utils/poolAllowlist.ts
+      allowedPoolIds: [],
+      poolMappings: [],
+      nativeTokenDetails: {
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: BigInt.fromI32(18),
+      },
+      kittycornBankAddress: BASE_BANK_ADDRESS,
+      bankPositionDebtFromChain: true,
+      kittycornPositionManagerAddress: BASE_POSITION_MANAGER_ADDRESS,
+      kittycornMigratorAddress: BASE_MIGRATOR_ADDRESS,
+      strategyVaults: baseStrategyVaults(),
     }
   } else {
     throw new Error('Unsupported Network')
