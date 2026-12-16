@@ -57,6 +57,13 @@ ${list(tokenize.map((token, i) => [token, underlying[i]]))}
   ]
 }
 
+// The deployment's collateral pools. A pool of a token that has no Tokenize vault is indexed through this list.
+export function basePoolIds(): string[] {
+  return [
+${manifest.poolIds.map((id) => `    '${id.toLowerCase()}',`).join('\n')}
+  ]
+}
+
 // [vault, strategy account] pairs.
 export function baseStrategyVaults(): Array<string[]> {
   return [

@@ -1,30 +1,40 @@
 // Written by scripts/base-deployment.mjs from a deployment manifest. Do not edit by hand.
-// Deployment by 0x58e677449ac6713e36466084bc092709aedea099 at block 68940575.
+// Deployment by 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075 at block 71351054.
 
-export const BASE_BANK_ADDRESS = '0x7959ce16cc64a4214295f430a7241ee6c8e8f44c'
-export const BASE_POSITION_MANAGER_ADDRESS = '0x649e9d247ab99c20de026068e50950847e41ddad'
-export const BASE_MIGRATOR_ADDRESS = '0x4702402991b61178f70d8b85954cc8e5b7ca21ba'
+export const BASE_BANK_ADDRESS = '0xd74e9c7d8299a54173db52e9e5d976050196a625'
+export const BASE_POSITION_MANAGER_ADDRESS = '0xed7be201640f0a06defe6f13e6da1905137cc9e1'
+export const BASE_MIGRATOR_ADDRESS = '0x0a1bf5c1f4e9dc5e4523d0994fcd68b7516695ac'
 // tWETH / tUSDC: the pool the native price is read from.
-export const BASE_REFERENCE_POOL_ID = '0x21c3184639f5c145ad33eb5100afc91dd873b4a8f82832da5c0984f69de32eed'
-export const BASE_STABLECOIN_IS_TOKEN0 = false
+export const BASE_REFERENCE_POOL_ID = '0x7ffb0655c98c80022806fc1bc9196b9200b71c86642d5870c11d2335890ed145'
+export const BASE_STABLECOIN_IS_TOKEN0 = true
 
 // [Tokenize vault, underlying] pairs.
 export function baseTokenizes(): Array<string[]> {
   return [
-    ['0xe6f5603550fb035c33d8f43399f14320f83ad7ff', '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'],
-    ['0xe016c2c1ff2c03d6b18a49003f903117c2788950', '0x4200000000000000000000000000000000000006'],
-    ['0xa15722b55e3ae71e85e52c9c881888f8db3089eb', '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf'],
+    ['0x5fb49e37681c626e99f4f9c29ec199b39304b2d1', '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'],
+    ['0xbd8083b8b69a88c5758d66f0bf120b3d204b70f6', '0x4200000000000000000000000000000000000006'],
+    ['0x85d7ba35f2c1b7be182294193c65152bd366964f', '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf'],
+  ]
+}
+
+// The deployment's collateral pools. A pool of a token that has no Tokenize vault is indexed through this list.
+export function basePoolIds(): string[] {
+  return [
+    '0x7ffb0655c98c80022806fc1bc9196b9200b71c86642d5870c11d2335890ed145',
+    '0xffa71993776f102004a9d1321923fab6319c1f774082439864137bab9f637939',
+    '0xccfa5b4d19fa9050e6fa9cf0f02a27c6785772285628fe955566f87c41ada9f6',
   ]
 }
 
 // [vault, strategy account] pairs.
 export function baseStrategyVaults(): Array<string[]> {
   return [
-    ['0xb7b82bb0ce83a3cd68121a210375ef31dd1d5ae9', '0x9e7b5b9e8cd3f118e151d7133a066273f564d4db'],
-    ['0x5afd7435308d4ce6ada0c9e16602c8ca9d29d4c9', '0x98e3057a9103d083ef4b2e13c26e5a0fc74e447f'],
-    ['0x54255765387d1da6d36574a0dd259cb636c8a111', '0x837d052ba557f7d618d3999dd7ed696f7711727a'],
-    ['0x93ea3bfe913d676622df81b72375f46001711c34', '0xbf03a2626d778a21524b49ab495da56fd9cf25ca'],
-    ['0x22655775d5efaf2596dea0fbc67f46629c938562', '0xc60feba4e224cf7c8bbb8b6b2fcaeb001449b39e'],
-    ['0x5086e25a07ed64f5e04ad46df92a8b334dca6489', '0xb6edc20af8b67c1a50c94b4c2abb448a893204f7'],
+    ['0x315b8ed35a92d9d6ca010060d9c5e817af5cfef7', '0x3f57c2010fc3201b155b7e3384b7f2182e6168e6'],
+    ['0xfd453431ef76c034566882c2ee84ebaa66db9fa0', '0xf135e181f102a1a06fbd7f4d9c14897c9bc17a30'],
+    ['0x9e1aa09be81c144608410260ea06ea72799b2af3', '0x78271d9f2699a2c181539c33f914e49c5f292ba4'],
+    ['0x83ddfc052b08799c21621e5a4e4189b3a5453852', '0xde25451d51f07d3b806d87601dc3e8fc6f52fdb1'],
+    ['0xbb893b5d05bb26dd34e27e59f3d6c1ffc5a8d133', '0x14d4b0c74baab232376cc1389e01d8c0661663f8'],
+    ['0x33d9c9bb0ae2813565dae977b67acdcdb89401e5', '0xe026ce4e19ac83ef2abaa67f6e5f2901a9d180bb'],
+    ['0x8a227466891feec628d6a9168806377464683656', '0x901d57892ff0ad0643138686afda1920f611abd1'],
   ]
 }

@@ -6,6 +6,7 @@ import {
   BASE_POSITION_MANAGER_ADDRESS,
   BASE_REFERENCE_POOL_ID,
   BASE_STABLECOIN_IS_TOKEN0,
+  basePoolIds,
   baseStrategyVaults,
   baseTokenizes,
 } from './baseDeployment'
@@ -246,7 +247,7 @@ export function getSubgraphConfig(): SubgraphConfig {
       tokenOverrides: [],
       poolsToSkip: [],
       restrictPoolsToKnownTokens: true, // Kittycorn-only deployment; see src/utils/poolAllowlist.ts
-      allowedPoolIds: [],
+      allowedPoolIds: basePoolIds(),
       poolMappings: [],
       nativeTokenDetails: {
         symbol: 'ETH',
