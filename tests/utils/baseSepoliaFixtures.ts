@@ -17,12 +17,12 @@ export const BASE_SEPOLIA_NETWORK = 'base-sepolia'
 export const ARBITRUM_ONE_NETWORK = 'arbitrum-one'
 
 export const BASE_SEPOLIA_POOL_MANAGER = '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408'
-export const BASE_SEPOLIA_KITTYCORN_PM = '0x0a10bae30c75ed4f7aff26cce5f0e9a98859ce95'
+export const BASE_SEPOLIA_KITTYCORN_PM = '0xe688a127b39799467c053d09fb96a556d0a64a6a'
 
 export const USDC_ADDRESS = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'
 export const WETH_ADDRESS = '0x4200000000000000000000000000000000000006'
-export const TWETH_ADDRESS = '0x51d038233600bf873533893fdcdce08fabccc627'
-export const TUSDC_ADDRESS = '0x952e7d89639433d0ba55eb6691a40da24e50fb80'
+export const TWETH_ADDRESS = '0x526905ba19cb9189d7ce163136c943851bade877'
+export const TUSDC_ADDRESS = '0xb8cf1b68127b62f7e130b2aed8cdec3bfcab879f'
 export const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC
 export const AAVE_USDT_ADDRESS = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a' // underlying of tUSDT
 
@@ -37,7 +37,7 @@ export const REFERENCE_POOL_SWAP_AMOUNT0 = '-17'
 export const REFERENCE_POOL_SWAP_AMOUNT1 = '10000000000'
 
 // the Kittycorn tWETH/tUSDC 0.05% pool (tWETH is currency0), at its Initialize values (~1447.92 tUSDC per tWETH)
-export const TWETH_TUSDC_POOL_ID = '0xa082f7b17fcd4705c50a40d0587c8453599b0a5dc3614c5e62fb39ed8a99701c'
+export const TWETH_TUSDC_POOL_ID = '0xfa15f95cf87302bf6a1aa8eb31e12b01c1e108cd851ed7279aa056ac47214dc1'
 export const TWETH_TUSDC_POOL_SQRT_PRICE_X96 = '3014751135668638491798280'
 export const TWETH_TUSDC_POOL_TICK = -203542
 // 1700 tUSDC per tWETH
@@ -111,6 +111,7 @@ export function initializePool(
   config: SubgraphConfig = getSubgraphConfig(),
   fee: i32 = 3000,
   tickSpacing: i32 = 60,
+  hooks: string = ADDRESS_ZERO,
 ): void {
   const event = new Initialize(
     MOCK_EVENT.address,
@@ -125,7 +126,7 @@ export function initializePool(
       new ethereum.EventParam('currency1', ethereum.Value.fromAddress(Address.fromString(currency1))),
       new ethereum.EventParam('fee', ethereum.Value.fromI32(fee)),
       new ethereum.EventParam('tickSpacing', ethereum.Value.fromI32(tickSpacing)),
-      new ethereum.EventParam('hooks', ethereum.Value.fromAddress(Address.fromString(ADDRESS_ZERO))),
+      new ethereum.EventParam('hooks', ethereum.Value.fromAddress(Address.fromString(hooks))),
       new ethereum.EventParam('sqrtPriceX96', ethereum.Value.fromUnsignedBigInt(BigInt.fromString(sqrtPriceX96))),
       new ethereum.EventParam('tick', ethereum.Value.fromI32(tick)),
     ],

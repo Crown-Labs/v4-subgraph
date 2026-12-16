@@ -20,7 +20,7 @@ import {
 // tUSDT is not in the USDC/WETH price pool, so only its own pools' events used to reprice it: after ETH moved
 // with no tUSDT event its USD price was rate * ethNow / ethAtItsLastEvent.
 
-const TUSDT_ADDRESS = '0x2adeb1dc04a1e764a79dac93012156b4a5932d5d' // underlying Aave USDT, a stablecoin
+const TUSDT_ADDRESS = '0x4a5d78a5870cbf7e95cf8d45f0d5503f86e1eca4' // underlying Aave USDT, a stablecoin
 // a tUSDT/tUSDC pool that is neither a Kittycorn nor a collateral pool
 const OTHER_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000ef'
 

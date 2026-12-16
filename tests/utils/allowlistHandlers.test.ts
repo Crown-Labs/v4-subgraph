@@ -2,6 +2,7 @@ import { BigDecimal } from '@graphprotocol/graph-ts'
 import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, test } from 'matchstick-as'
 
 import { Bundle, PoolAllowCollateral, Token } from '../../src/types/schema'
+import { getSubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO, ONE_BD } from '../../src/utils/constants'
 import { safeDiv } from '../../src/utils/index'
 import {
@@ -26,6 +27,10 @@ import {
   TOKENIZED_POOL_ID,
   TUSDC_ADDRESS,
   TWETH_ADDRESS,
+  TWETH_TUSDC_POOL_SQRT_PRICE_X96,
+  TWETH_TUSDC_POOL_SQRT_PRICE_X96_MOVED,
+  TWETH_TUSDC_POOL_TICK,
+  TWETH_TUSDC_POOL_TICK_MOVED,
   UNKNOWN_POOL_ID,
   UNKNOWN_TOKEN_A,
   UNKNOWN_TOKEN_B,
@@ -43,6 +48,32 @@ describe('allowlist: handlers on skipped or unknown pools (base-sepolia config)'
   afterEach(() => {
     clearStore()
     dataSourceMock.resetValues()
+  })
+
+  test('a pool with a hook is indexed with it, and its collateral row leads to the hook', () => {
+    const hook = '0x989104e7b6eab91c3b342b81e9fc7e723ed71540'
+    initializeReferencePool()
+    initializePool(
+      TOKENIZED_POOL_ID,
+      TWETH_ADDRESS,
+      TUSDC_ADDRESS,
+      TWETH_TUSDC_POOL_SQRT_PRICE_X96,
+      TWETH_TUSDC_POOL_TICK,
+      getSubgraphConfig(),
+      100,
+      1,
+      hook,
+    )
+    setConfigCollateral(TOKENIZED_POOL_ID)
+
+    assert.fieldEquals('Pool', TOKENIZED_POOL_ID, 'hooks', hook)
+    assert.fieldEquals('Pool', TOKENIZED_POOL_ID, 'feeTier', '100')
+    assert.fieldEquals('PoolAllowCollateral', TOKENIZED_POOL_ID, 'pool', TOKENIZED_POOL_ID)
+    assert.fieldEquals('PoolAllowCollateral', TOKENIZED_POOL_ID, 'allowCollateral', 'true')
+
+    swap(TOKENIZED_POOL_ID, TWETH_TUSDC_POOL_SQRT_PRICE_X96_MOVED, TWETH_TUSDC_POOL_TICK_MOVED)
+    assert.fieldEquals('Pool', TOKENIZED_POOL_ID, 'txCount', '1')
+    assert.fieldEquals('Pool', TOKENIZED_POOL_ID, 'hooks', hook)
   })
 
   test('handleSwap on a pool skipped by the allowlist is a no-op', () => {
