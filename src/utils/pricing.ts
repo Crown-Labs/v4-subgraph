@@ -202,8 +202,16 @@ export function getTokenizeDerivedETH(token: Token, config: SubgraphConfig): Big
     config.stablecoinAddresses,
     config.minimumNativeLocked,
   )
-  if (underlyingDerivedETH === null) {
-    return null
+  // An underlying no indexed pool trades (cbBTC on Base: only its tToken is in the deployment's pools) has no
+  // price of its own. The tToken's pools price the tToken directly, share rate included.
+  if (underlyingDerivedETH === null || underlyingDerivedETH.equals(ZERO_BD)) {
+    const own = findNativePerToken(
+      token,
+      config.wrappedNativeAddress,
+      config.stablecoinAddresses,
+      config.minimumNativeLocked,
+    )
+    return own.equals(ZERO_BD) ? underlyingDerivedETH : own
   }
   return underlyingDerivedETH.times(getTokenizeRate(token, config.tokenizeRateFromVault))
 }
