@@ -47,8 +47,8 @@ dataSources:
     network: base-sepolia
     source:
       abi: PositionManager
-      address: "0x0a10BaE30c75eD4F7AFf26cCE5f0e9a98859ce95"
-      startBlock: 68942894
+      address: "0xe688A127b39799467C053D09FB96a556d0a64A6A"
+      startBlock: 72665086
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -85,8 +85,8 @@ dataSources:
     network: base-sepolia
     source:
       abi: KittycornBank
-      address: "0x9624C5BEfd2F649805E279b152e21985590c1A47"
-      startBlock: 68942889
+      address: "0x5112831358bB8232244ADf02fe6b0Be5595832d1"
+      startBlock: 72665081
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -164,9 +164,9 @@ dataSources:
     network: base-sepolia
     source:
       abi: KittycornTrend
-      # created in block 69509120; the same address and block are in networks.json
-      address: "0xA7E719435045da864666390526E035b26FC71a89"
-      startBlock: 69509120
+      # created in block 72665248; the same address and block are in networks.json
+      address: "0xFa507a13f184F9972C5a23c07E5385112741605a"
+      startBlock: 72665248
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7

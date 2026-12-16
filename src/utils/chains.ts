@@ -92,7 +92,7 @@ export class SubgraphConfig {
   strategyVaults: Array<string[]>
 }
 
-export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x9624c5befd2f649805e279b152e21985590c1a47'
+export const BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS = '0x5112831358bb8232244adf02fe6b0be5595832d1'
 
 export function getSubgraphConfig(): SubgraphConfig {
   // Update this value to the corresponding chain you want to deploy
@@ -188,14 +188,14 @@ export function getSubgraphConfig(): SubgraphConfig {
         '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f', // USDC (Aave testnet)
         '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a', // USDT (Aave testnet)
         '0x4200000000000000000000000000000000000006', // WETH
-        '0x51d038233600bf873533893fdcdce08fabccc627', // tWETH
-        '0x952e7d89639433d0ba55eb6691a40da24e50fb80', // tUSDC
-        '0x2adeb1dc04a1e764a79dac93012156b4a5932d5d', // tUSDT
+        '0x526905ba19cb9189d7ce163136c943851bade877', // tWETH
+        '0xb8cf1b68127b62f7e130b2aed8cdec3bfcab879f', // tUSDC
+        '0x4a5d78a5870cbf7e95cf8d45f0d5503f86e1eca4', // tUSDT
       ],
       tokenizes: [
-        ['0x51d038233600bf873533893fdcdce08fabccc627', '0x4200000000000000000000000000000000000006'], // tWETH
-        ['0x952e7d89639433d0ba55eb6691a40da24e50fb80', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
-        ['0x2adeb1dc04a1e764a79dac93012156b4a5932d5d', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
+        ['0x526905ba19cb9189d7ce163136c943851bade877', '0x4200000000000000000000000000000000000006'], // tWETH
+        ['0xb8cf1b68127b62f7e130b2aed8cdec3bfcab879f', '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'], // tUSDC
+        ['0x4a5d78a5870cbf7e95cf8d45f0d5503f86e1eca4', '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a'], // tUSDT
       ],
       tokenizeRateFromVault: true,
       tokenOverrides: [],
@@ -211,13 +211,13 @@ export function getSubgraphConfig(): SubgraphConfig {
       kittycornBankAddress: BASE_SEPOLIA_KITTYCORN_BANK_ADDRESS,
       bankPositionDebtFromChain: true,
       // Kittycorn deployment for the Bank proxy above (deployer 0xcccc55668b6e7398a7697fabfe7ec76f7fa2e075)
-      kittycornPositionManagerAddress: '0x0a10bae30c75ed4f7aff26cce5f0e9a98859ce95',
-      kittycornMigratorAddress: '0x15d62bbfcc9ca383edaee31960f37ade26ed894f',
-      // deployed 2026-12-09 against the Bank above (kittycorn-contracts 4f92c6c)
+      kittycornPositionManagerAddress: '0xe688a127b39799467c053d09fb96a556d0a64a6a',
+      kittycornMigratorAddress: '0x27d77b9e68056c33d4c15a6d62acfc8188f9784f',
+      // deployed 2026-12-17 with the Bank above (kittycorn-contracts cf6594c)
       strategyVaults: [
-        ['0xa747a288a0deebcfd074d9fb1dfc337d06088312', '0x392f0b23ddd32373dc81977dd19cd8e82208ee0f'], // kcETHHEDGE
-        ['0x9c9cc055f0a176aa4bf4ae74736c25e152adf0eb', '0x7c16fcfbb2998365fc8fcfb1da31a415dd6854b6'], // kcETHLONG
-        ['0xc1d57b09428f17234e0436806e71bc9966010ee0', '0x7ef763f74f53c893267db0cab35ece4b2e58dc0e'], // kcETHHOLD
+        ['0xbe27107f5c49e83aa3441305098dbb8b67fbb8ef', '0xbe685fd7bd1e2802586b9f9ba967ad9eca2f758d'], // kcETHHEDGE
+        ['0xc1ce0d0a9da0ce7d30194e342dc8df3eb14ad3a1', '0x8d4f105ee0f07b14c0aefc58310c299b69ed93c8'], // kcETHLONG
+        ['0x4d55cf2c5c2757104b7277f619824d6d3cc360ce', '0x83d1c151cb457f9bb99c7c985a39d269640f7606'], // kcETHHOLD
       ],
     }
   } else if (selectedNetwork == BASE_NETWORK_NAME) {

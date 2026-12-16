@@ -25,6 +25,8 @@
 
 - Compared on 2026-12-08 with the ABI built from `db901d0` (the head of PR #72 that the strategy vaults below come from): identical apart from the hand-appended `LiquidatePosition`, so the file is unchanged.
 
+- Compared on 2026-12-17 with the ABIs built from `cf6594c` (`main`), the revision of the base-sepolia deployment of that day. Every event and function in the Bank, vault, strategy and trend files is unchanged there, apart from the hand-appended `LiquidatePosition` and the return value `cancelRedeem` gained. The contract behind `KittycornTrend.json` is now named `KittycornTrendOracle`. The files are unchanged.
+
 ## KittycornVault.json and KittycornStrategy.json
 
 - Source: `Crown-Labs/kittycorn-contracts` branch `feat/ktc-bonds` at `db901d0` (head of PR #72, stacked on #71 and #69). The three base-sepolia strategy vaults deployed on 2026-12-08 (`strategyVaults` in `src/utils/chains.ts`) were deployed from this revision.
