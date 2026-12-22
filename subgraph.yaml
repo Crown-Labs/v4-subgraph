@@ -228,6 +228,8 @@ templates:
           handler: handleStrategyVaultStrategyFunded
         - event: FeeAccrued(uint256,uint256,uint256,uint256,uint256)
           handler: handleStrategyVaultFeeAccrued
+        - event: PerformanceFeeRealized(indexed address,indexed address,uint256)
+          handler: handleStrategyVaultPerformanceFeeRealized
         - event: Paused(bool)
           handler: handleStrategyVaultPaused
   - kind: ethereum/contract

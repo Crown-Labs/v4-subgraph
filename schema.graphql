@@ -711,6 +711,8 @@ type StrategyVault @entity {
   highWaterMark: BigInt!
   cumulativeManagementFeeShare: BigInt!
   cumulativePerformanceFeeShare: BigInt!
+  # Realized fees denominated in raw deposit assets.
+  cumulativePerformanceFeeAssets: BigInt!
   # shares waiting for the keeper and the controllers that have some
   pendingRedeemShare: BigInt!
   pendingRequestCount: BigInt!

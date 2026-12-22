@@ -64,3 +64,5 @@
 - arbitrum-one runs an older Tokenize without `convertToAssets`; see the `tokenizeRateFromVault` comment in `src/utils/chains.ts`.
 
 Rebuild the file whenever the Bank source changes, then rerun `yarn codegen` so renamed params fail to compile instead of decoding silently.
+
+The vault ABI also includes `PerformanceFeeRealized(address,address,uint256)` from kittycorn-contracts PR #128. Its assets and the net assets in `RedeemFunded` together represent the gross settlement. The indexed `reservedAsset` field counts user redemption claims only.
