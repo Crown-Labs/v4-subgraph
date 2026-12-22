@@ -29,6 +29,7 @@ import {
   handleStrategyRebalancedHelper,
   handleStrategyVaultDepositHelper,
   handleStrategyVaultFeeAccruedHelper,
+  handleStrategyVaultPerformanceFeeRealizedHelper,
   handleStrategyVaultHourlySnapshotHelper,
   handleStrategyVaultInit,
   handleStrategyVaultInitHelper,
@@ -68,6 +69,7 @@ import {
 import {
   Deposit,
   FeeAccrued,
+  PerformanceFeeRealized,
   Paused,
   RedeemCanceled,
   RedeemFunded,
@@ -985,6 +987,35 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'marketPriceUSD', '1454')
   })
 
+  test('realized fees and net user proceeds leave backing once in their own asset units', () => {
+    deposit(ALICE, '100', '100000000', '0', '0')
+    requestRedeem(ALICE, ALICE, '50000000')
+    const e = meta(VAULT_ADDRESS)
+    handleStrategyVaultPerformanceFeeRealizedHelper(
+      new PerformanceFeeRealized(
+        e.address,
+        e.logIndex,
+        e.transactionLogIndex,
+        e.logType,
+        e.block,
+        e.transaction,
+        [
+          new ethereum.EventParam('controller', address(ALICE)),
+          new ethereum.EventParam('recipient', address(BOB)),
+          new ethereum.EventParam('assets', uint('3')),
+        ],
+        e.receipt,
+      ),
+      CONFIG,
+    )
+    transfer(VAULT, ZERO, '50000000')
+    redeemFundedEvent(ALICE, '50000000', '47')
+    assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '50')
+    assert.fieldEquals('StrategyVault', VAULT, 'reservedAsset', '47')
+    assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeAssets', '3')
+    assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeShare', '0')
+  })
+
   test('a later deposit: FeeAccrued reports the totals before the mint, and the fee shares it minted', () => {
     deposit(ALICE, '100000000', '100000000000000', '0', '0')
     now += 600
@@ -1010,7 +1041,12 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '152000000')
     assert.fieldEquals('StrategyVault', VAULT, 'totalSupply', '149022588000000')
     // the deposit bought in at the share price: the price does not jump
-    assert.stringEquals(vault().sharePrice.toString().slice(0, 8), '1.019979')
+    assert.stringEquals(
+      vault()
+        .sharePrice.toString()
+        .slice(0, 8),
+      '1.019979',
+    )
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalAssets', '152000000')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalSupply', '149022588000000')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'timestamp', now.toString())
@@ -1040,7 +1076,12 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'pendingRequestCount', '1')
     assert.fieldEquals('StrategyVault', VAULT, 'cumulativeManagementFeeShare', '162805')
     // 0.99303 before the burn and after it
-    assert.stringEquals(vault().sharePrice.toString().slice(0, 7), '0.99303')
+    assert.stringEquals(
+      vault()
+        .sharePrice.toString()
+        .slice(0, 7),
+      '0.99303',
+    )
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalSupply', '38506797162805')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalAssets', '38238410')
     assert.fieldEquals('StrategyVaultAccount', accountId(ALICE), 'shares', '34228264000000')
