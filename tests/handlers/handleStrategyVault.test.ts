@@ -29,11 +29,11 @@ import {
   handleStrategyRebalancedHelper,
   handleStrategyVaultDepositHelper,
   handleStrategyVaultFeeAccruedHelper,
-  handleStrategyVaultPerformanceFeeRealizedHelper,
   handleStrategyVaultHourlySnapshotHelper,
   handleStrategyVaultInit,
   handleStrategyVaultInitHelper,
   handleStrategyVaultPausedHelper,
+  handleStrategyVaultPerformanceFeeRealizedHelper,
   handleStrategyVaultRedeemCanceledHelper,
   handleStrategyVaultRedeemFundedHelper,
   handleStrategyVaultRedeemRequestHelper,
@@ -69,8 +69,8 @@ import {
 import {
   Deposit,
   FeeAccrued,
-  PerformanceFeeRealized,
   Paused,
+  PerformanceFeeRealized,
   RedeemCanceled,
   RedeemFunded,
   RedeemRequest,
@@ -1041,12 +1041,7 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '152000000')
     assert.fieldEquals('StrategyVault', VAULT, 'totalSupply', '149022588000000')
     // the deposit bought in at the share price: the price does not jump
-    assert.stringEquals(
-      vault()
-        .sharePrice.toString()
-        .slice(0, 8),
-      '1.019979',
-    )
+    assert.stringEquals(vault().sharePrice.toString().slice(0, 8), '1.019979')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalAssets', '152000000')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalSupply', '149022588000000')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'timestamp', now.toString())
@@ -1076,12 +1071,7 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'pendingRequestCount', '1')
     assert.fieldEquals('StrategyVault', VAULT, 'cumulativeManagementFeeShare', '162805')
     // 0.99303 before the burn and after it
-    assert.stringEquals(
-      vault()
-        .sharePrice.toString()
-        .slice(0, 7),
-      '0.99303',
-    )
+    assert.stringEquals(vault().sharePrice.toString().slice(0, 7), '0.99303')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalSupply', '38506797162805')
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'totalAssets', '38238410')
     assert.fieldEquals('StrategyVaultAccount', accountId(ALICE), 'shares', '34228264000000')
