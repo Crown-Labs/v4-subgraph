@@ -5,16 +5,16 @@
       "startBlock": 19088197
     },
     "PositionManager": {
-      "address": "0xe688A127b39799467C053D09FB96a556d0a64A6A",
-      "startBlock": 72665086
+      "address": "0xF1b7355Ac76c6f4f478289dFC90679f5eAAa95A7",
+      "startBlock": 75380948
     },
     "KittycornBank": {
-      "address": "0x5112831358bB8232244ADf02fe6b0Be5595832d1",
-      "startBlock": 72665081
+      "address": "0x1c9aB81d9794af36Bb6Da634ff8524f4EA7445F6",
+      "startBlock": 75380943
     },
     "KittycornTrend": {
-      "address": "0xFa507a13f184F9972C5a23c07E5385112741605a",
-      "startBlock": 72665248
+      "address": "0x7ECc90045dEbD5E605a9e7f5768380B44657e404",
+      "startBlock": 75381150
     }
   }
 }

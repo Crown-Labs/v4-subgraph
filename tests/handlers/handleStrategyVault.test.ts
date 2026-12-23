@@ -33,6 +33,7 @@ import {
   handleStrategyVaultInit,
   handleStrategyVaultInitHelper,
   handleStrategyVaultPausedHelper,
+  handleStrategyVaultPerformanceFeeRealizedHelper,
   handleStrategyVaultRedeemCanceledHelper,
   handleStrategyVaultRedeemFundedHelper,
   handleStrategyVaultRedeemRequestHelper,
@@ -69,6 +70,7 @@ import {
   Deposit,
   FeeAccrued,
   Paused,
+  PerformanceFeeRealized,
   RedeemCanceled,
   RedeemFunded,
   RedeemRequest,
@@ -89,12 +91,12 @@ import {
 } from './constants'
 
 // The kcETHHEDGE shape: USDC deposits (6 decimals), 12-decimal shares, WETH exposure, a tWETH/tUSDC collateral pool.
-const VAULT = '0xbe27107f5c49e83aa3441305098dbb8b67fbb8ef'
-const STRATEGY = '0xbe685fd7bd1e2802586b9f9ba967ad9eca2f758d'
+const VAULT = '0x8ab86769e0bcbcf591481d5fe812fb7eab83f81e'
+const STRATEGY = '0xe2c469bf709c57c8ea12d2c8cc94bd254a262e3e'
 const USDC = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'
 const WETH = '0x4200000000000000000000000000000000000006'
-const TUSDC = '0xb8cf1b68127b62f7e130b2aed8cdec3bfcab879f'
-const TWETH = '0x526905ba19cb9189d7ce163136c943851bade877'
+const TUSDC = '0xd72a273b6ad33be593afc8abfc8a5835f038e24f'
+const TWETH = '0x17540aeac2ee06c9bd7206c3c6595ad0e4f999a3'
 const ALICE = '0xa11ce00000000000000000000000000000000001'
 const BOB = '0xb0b0000000000000000000000000000000000002'
 const ZERO = '0x0000000000000000000000000000000000000000'
@@ -985,6 +987,35 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVaultHourData', HOUR_ID, 'marketPriceUSD', '1454')
   })
 
+  test('realized fees and net user proceeds leave backing once in their own asset units', () => {
+    deposit(ALICE, '100', '100000000', '0', '0')
+    requestRedeem(ALICE, ALICE, '50000000')
+    const e = meta(VAULT_ADDRESS)
+    handleStrategyVaultPerformanceFeeRealizedHelper(
+      new PerformanceFeeRealized(
+        e.address,
+        e.logIndex,
+        e.transactionLogIndex,
+        e.logType,
+        e.block,
+        e.transaction,
+        [
+          new ethereum.EventParam('controller', address(ALICE)),
+          new ethereum.EventParam('recipient', address(BOB)),
+          new ethereum.EventParam('assets', uint('3')),
+        ],
+        e.receipt,
+      ),
+      CONFIG,
+    )
+    transfer(VAULT, ZERO, '50000000')
+    redeemFundedEvent(ALICE, '50000000', '47')
+    assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '50')
+    assert.fieldEquals('StrategyVault', VAULT, 'reservedAsset', '47')
+    assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeAssets', '3')
+    assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeShare', '0')
+  })
+
   test('a later deposit: FeeAccrued reports the totals before the mint, and the fee shares it minted', () => {
     deposit(ALICE, '100000000', '100000000000000', '0', '0')
     now += 600
@@ -1436,23 +1467,23 @@ describe('strategy vault templates on the real configs', () => {
     // kcETHHEDGE, kcETHLONG, kcETHHOLD
     assert.dataSourceExists('KittycornVault', VAULT)
     assert.dataSourceExists('KittycornStrategy', STRATEGY)
-    assert.dataSourceExists('KittycornVault', '0xc1ce0d0a9da0ce7d30194e342dc8df3eb14ad3a1')
-    assert.dataSourceExists('KittycornStrategy', '0x8d4f105ee0f07b14c0aefc58310c299b69ed93c8')
-    assert.dataSourceExists('KittycornVault', '0x4d55cf2c5c2757104b7277f619824d6d3cc360ce')
-    assert.dataSourceExists('KittycornStrategy', '0x83d1c151cb457f9bb99c7c985a39d269640f7606')
+    assert.dataSourceExists('KittycornVault', '0x6b60dff54cb8850ab39f4b3ad9d04b761741f1ea')
+    assert.dataSourceExists('KittycornStrategy', '0xe8d9266ec17819f3002b9545f69a47345ee6fe13')
+    assert.dataSourceExists('KittycornVault', '0x8ca569475bc59d027d467bc0cbe5ba654cfc1e01')
+    assert.dataSourceExists('KittycornStrategy', '0x3b5aa9b73c6895b6b006b6d2c3e0fd598687f181')
     assert.entityCount('StrategyAccount', 3)
     assert.fieldEquals('StrategyAccount', STRATEGY, 'vault', VAULT)
     assert.fieldEquals(
       'StrategyAccount',
-      '0x8d4f105ee0f07b14c0aefc58310c299b69ed93c8',
+      '0xe8d9266ec17819f3002b9545f69a47345ee6fe13',
       'vault',
-      '0xc1ce0d0a9da0ce7d30194e342dc8df3eb14ad3a1',
+      '0x6b60dff54cb8850ab39f4b3ad9d04b761741f1ea',
     )
     assert.fieldEquals(
       'StrategyAccount',
-      '0x83d1c151cb457f9bb99c7c985a39d269640f7606',
+      '0x3b5aa9b73c6895b6b006b6d2c3e0fd598687f181',
       'vault',
-      '0x4d55cf2c5c2757104b7277f619824d6d3cc360ce',
+      '0x8ca569475bc59d027d467bc0cbe5ba654cfc1e01',
     )
   })
 

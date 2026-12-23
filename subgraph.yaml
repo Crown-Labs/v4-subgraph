@@ -47,8 +47,8 @@ dataSources:
     network: base-sepolia
     source:
       abi: PositionManager
-      address: "0xe688A127b39799467C053D09FB96a556d0a64A6A"
-      startBlock: 72665086
+      address: "0xF1b7355Ac76c6f4f478289dFC90679f5eAAa95A7"
+      startBlock: 75380948
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -85,8 +85,8 @@ dataSources:
     network: base-sepolia
     source:
       abi: KittycornBank
-      address: "0x5112831358bB8232244ADf02fe6b0Be5595832d1"
-      startBlock: 72665081
+      address: "0x1c9aB81d9794af36Bb6Da634ff8524f4EA7445F6"
+      startBlock: 75380943
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -164,9 +164,9 @@ dataSources:
     network: base-sepolia
     source:
       abi: KittycornTrend
-      # created in block 72665248; the same address and block are in networks.json
-      address: "0xFa507a13f184F9972C5a23c07E5385112741605a"
-      startBlock: 72665248
+      # created in block 75381150; the same address and block are in networks.json
+      address: "0x7ECc90045dEbD5E605a9e7f5768380B44657e404"
+      startBlock: 75381150
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.7
@@ -228,6 +228,8 @@ templates:
           handler: handleStrategyVaultStrategyFunded
         - event: FeeAccrued(uint256,uint256,uint256,uint256,uint256)
           handler: handleStrategyVaultFeeAccrued
+        - event: PerformanceFeeRealized(indexed address,indexed address,uint256)
+          handler: handleStrategyVaultPerformanceFeeRealized
         - event: Paused(bool)
           handler: handleStrategyVaultPaused
   - kind: ethereum/contract
