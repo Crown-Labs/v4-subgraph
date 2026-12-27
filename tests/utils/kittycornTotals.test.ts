@@ -26,7 +26,7 @@ import {
 // pools themselves still summed to 59106, because each pool's share was its ETH value from its own last event. ETH
 // moves on a swap in the Circle USDC/WETH price pool, which is not a Kittycorn pool.
 
-const TUSDT_ADDRESS = '0x034acdd0e87b7773bd17bdf8fc8ac1f413698012' // underlying Aave USDT, a stablecoin
+const TUSDT_ADDRESS = '0xfe3a267ac3841a08709ece661670cc69a29ceff5' // underlying Aave USDT, a stablecoin
 // the base-sepolia tUSDT/tUSDC 0.01% pool: two stablecoin tTokens, so its USD value must not follow ethPriceUSD
 const STABLE_POOL_ID = '0x00000000000000000000000000000000000000000000000000000000000000ee'
 

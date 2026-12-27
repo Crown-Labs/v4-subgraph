@@ -91,12 +91,12 @@ import {
 } from './constants'
 
 // The kcETHHEDGE shape: USDC deposits (6 decimals), 12-decimal shares, WETH exposure, a tWETH/tUSDC collateral pool.
-const VAULT = '0x8ab86769e0bcbcf591481d5fe812fb7eab83f81e'
-const STRATEGY = '0xe2c469bf709c57c8ea12d2c8cc94bd254a262e3e'
+const VAULT = '0x107dae3378d08f71e98309f70dd382641cd22220'
+const STRATEGY = '0xd4a54f787ec2688c47082d4c81354d665bd5d07a'
 const USDC = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'
 const WETH = '0x4200000000000000000000000000000000000006'
-const TUSDC = '0xd72a273b6ad33be593afc8abfc8a5835f038e24f'
-const TWETH = '0x17540aeac2ee06c9bd7206c3c6595ad0e4f999a3'
+const TUSDC = '0x1dd864b33cbcf1020f2e72cd1da9aad44959ff3e'
+const TWETH = '0x2bbe1dd2301f89680d12ea26087c298c093e739c'
 const ALICE = '0xa11ce00000000000000000000000000000000001'
 const BOB = '0xb0b0000000000000000000000000000000000002'
 const ZERO = '0x0000000000000000000000000000000000000000'
@@ -1467,23 +1467,23 @@ describe('strategy vault templates on the real configs', () => {
     // kcETHHEDGE, kcETHLONG, kcETHHOLD
     assert.dataSourceExists('KittycornVault', VAULT)
     assert.dataSourceExists('KittycornStrategy', STRATEGY)
-    assert.dataSourceExists('KittycornVault', '0x6b60dff54cb8850ab39f4b3ad9d04b761741f1ea')
-    assert.dataSourceExists('KittycornStrategy', '0xe8d9266ec17819f3002b9545f69a47345ee6fe13')
-    assert.dataSourceExists('KittycornVault', '0x8ca569475bc59d027d467bc0cbe5ba654cfc1e01')
-    assert.dataSourceExists('KittycornStrategy', '0x3b5aa9b73c6895b6b006b6d2c3e0fd598687f181')
+    assert.dataSourceExists('KittycornVault', '0xa9beb384b17666a62a9a2a5d4da69e0a6ec0217f')
+    assert.dataSourceExists('KittycornStrategy', '0xd5f363cd6d96afe71573a0241db3ccfaa3ac161d')
+    assert.dataSourceExists('KittycornVault', '0x595f9a814a75cffadecf4926b9fa60f2df445f43')
+    assert.dataSourceExists('KittycornStrategy', '0xf9d8c02822f59362ddd40561a580477e6f154862')
     assert.entityCount('StrategyAccount', 3)
     assert.fieldEquals('StrategyAccount', STRATEGY, 'vault', VAULT)
     assert.fieldEquals(
       'StrategyAccount',
-      '0xe8d9266ec17819f3002b9545f69a47345ee6fe13',
+      '0xd5f363cd6d96afe71573a0241db3ccfaa3ac161d',
       'vault',
-      '0x6b60dff54cb8850ab39f4b3ad9d04b761741f1ea',
+      '0xa9beb384b17666a62a9a2a5d4da69e0a6ec0217f',
     )
     assert.fieldEquals(
       'StrategyAccount',
-      '0x3b5aa9b73c6895b6b006b6d2c3e0fd598687f181',
+      '0xf9d8c02822f59362ddd40561a580477e6f154862',
       'vault',
-      '0x8ca569475bc59d027d467bc0cbe5ba654cfc1e01',
+      '0x595f9a814a75cffadecf4926b9fa60f2df445f43',
     )
   })
 
