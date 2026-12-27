@@ -17,6 +17,7 @@ import {
   Deposit,
   FeeAccrued,
   Paused,
+  PerformanceFeeRealized,
   RedeemCanceled,
   RedeemFunded,
   RedeemRequest,
@@ -144,6 +145,23 @@ export function handleStrategyVaultFeeAccruedHelper(event: FeeAccrued, subgraphC
   vault.cumulativePerformanceFeeShare = vault.cumulativePerformanceFeeShare.plus(event.params.performanceShare)
   vault.save()
   refreshStrategyVaultHourData(vault, event.block, subgraphConfig)
+}
+
+// RedeemFunded reports the net amount. The fee leaves share backing in the same transaction.
+export function handleStrategyVaultPerformanceFeeRealized(event: PerformanceFeeRealized): void {
+  handleStrategyVaultPerformanceFeeRealizedHelper(event, getSubgraphConfig())
+}
+
+export function handleStrategyVaultPerformanceFeeRealizedHelper(
+  event: PerformanceFeeRealized,
+  config: SubgraphConfig,
+): void {
+  const vault = vaultOfEvent(event, config)
+  if (vault === null) return
+  vault.cumulativePerformanceFeeAssets = vault.cumulativePerformanceFeeAssets.plus(event.params.assets)
+  vault.totalAssets = subtractToZero(vault.totalAssets, event.params.assets)
+  vault.sharePrice = strategySharePrice(vault)
+  vault.save()
 }
 
 export function handleStrategyVaultDeposit(event: Deposit): void {

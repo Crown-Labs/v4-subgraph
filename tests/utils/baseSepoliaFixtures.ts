@@ -17,12 +17,12 @@ export const BASE_SEPOLIA_NETWORK = 'base-sepolia'
 export const ARBITRUM_ONE_NETWORK = 'arbitrum-one'
 
 export const BASE_SEPOLIA_POOL_MANAGER = '0x05e73354cfdd6745c338b50bcfdfa3aa6fa03408'
-export const BASE_SEPOLIA_KITTYCORN_PM = '0xe688a127b39799467c053d09fb96a556d0a64a6a'
+export const BASE_SEPOLIA_KITTYCORN_PM = '0x3952c618200be8541739bcf830c85cab636f9ab1'
 
 export const USDC_ADDRESS = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'
 export const WETH_ADDRESS = '0x4200000000000000000000000000000000000006'
-export const TWETH_ADDRESS = '0x526905ba19cb9189d7ce163136c943851bade877'
-export const TUSDC_ADDRESS = '0xb8cf1b68127b62f7e130b2aed8cdec3bfcab879f'
+export const TWETH_ADDRESS = '0x2bbe1dd2301f89680d12ea26087c298c093e739c'
+export const TUSDC_ADDRESS = '0x1dd864b33cbcf1020f2e72cd1da9aad44959ff3e'
 export const AAVE_USDC_ADDRESS = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f' // underlying of tUSDC
 export const AAVE_USDT_ADDRESS = '0x0a215d8ba66387dca84b284d18c3b4ec3de6e54a' // underlying of tUSDT
 
@@ -36,8 +36,9 @@ export const REFERENCE_POOL_TICK_MOVED = 201936
 export const REFERENCE_POOL_SWAP_AMOUNT0 = '-17'
 export const REFERENCE_POOL_SWAP_AMOUNT1 = '10000000000'
 
-// the Kittycorn tWETH/tUSDC 0.05% pool (tWETH is currency0), at its Initialize values (~1447.92 tUSDC per tWETH)
-export const TWETH_TUSDC_POOL_ID = '0xfa15f95cf87302bf6a1aa8eb31e12b01c1e108cd851ed7279aa056ac47214dc1'
+// a Kittycorn tWETH/tUSDC 0.05% pool with tWETH as currency0, at Initialize values of ~1447.92 tUSDC per tWETH. The
+// id is the pool of the 23 December deployment; the current tokens sort tUSDC first, which no test here depends on
+export const TWETH_TUSDC_POOL_ID = '0xcb8b4289572b6b358414af90f9d130abb40efed58f0e26c11000d41d6d873161'
 export const TWETH_TUSDC_POOL_SQRT_PRICE_X96 = '3014751135668638491798280'
 export const TWETH_TUSDC_POOL_TICK = -203542
 // 1700 tUSDC per tWETH

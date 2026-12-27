@@ -7,8 +7,8 @@ import { TEST_CONFIG, testConfig } from '../handlers/constants'
 
 const WETH = '0x4200000000000000000000000000000000000006'
 const USDC = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f'
-const TUSDC = '0xb8cf1b68127b62f7e130b2aed8cdec3bfcab879f'
-const TWETH = '0x526905ba19cb9189d7ce163136c943851bade877'
+const TUSDC = '0x1dd864b33cbcf1020f2e72cd1da9aad44959ff3e'
+const TWETH = '0x2bbe1dd2301f89680d12ea26087c298c093e739c'
 const RANDOM_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const RANDOM_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 
