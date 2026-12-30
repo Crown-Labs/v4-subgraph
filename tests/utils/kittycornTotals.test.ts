@@ -16,7 +16,7 @@ import {
   mockTokenizeRate,
   modifyLiquidity,
   Q96,
-  setConfigCollateral,
+  setCollateralPool,
   swapReferencePool,
   TUSDC_ADDRESS,
   TWETH_TUSDC_POOL_ID,
@@ -61,7 +61,7 @@ describe('Kittycorn totals follow ethPriceUSD', () => {
 
     initializeReferencePool()
     initializePool(STABLE_POOL_ID, TUSDT_ADDRESS, TUSDC_ADDRESS, Q96, 0, getSubgraphConfig(), 100, 1)
-    setConfigCollateral(STABLE_POOL_ID)
+    setCollateralPool(STABLE_POOL_ID)
     initializeTwethTusdcPool()
     modifyLiquidity(TWETH_TUSDC_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
     modifyLiquidity(STABLE_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)

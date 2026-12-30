@@ -3,7 +3,7 @@ import { afterEach, assert, beforeEach, clearStore, describe, test } from 'match
 
 import { handleSetConfigCollateralHelper } from '../../src/mappings/bank'
 import { handleSwapHelper } from '../../src/mappings/swap'
-import { SetConfigCollateral as SetConfigCollateralEvent } from '../../src/types/KittycornBank/KittycornBank'
+import { SetCollateralPool as SetCollateralPoolEvent } from '../../src/types/KittycornBank/KittycornBank'
 import { Swap } from '../../src/types/PoolManager/PoolManager'
 import { Bundle, Token, UserSwapDayData } from '../../src/types/schema'
 import { ZERO_BD } from '../../src/utils/constants'
@@ -28,15 +28,15 @@ import {
   WETH_MAINNET_FIXTURE,
 } from './constants'
 
-// Helper to create SetConfigCollateral event
-function createSetConfigCollateralEvent(
+// Helper to create SetCollateralPool event
+function createSetCollateralPoolEvent(
   poolId: string,
-  allowCollateral: boolean,
+  allowed: boolean,
   maxLTV: BigInt,
   liquidationThreshold: BigInt,
   liquidationFee: BigInt,
-): SetConfigCollateralEvent {
-  return new SetConfigCollateralEvent(
+): SetCollateralPoolEvent {
+  return new SetCollateralPoolEvent(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
     MOCK_EVENT.transactionLogIndex,
@@ -45,7 +45,7 @@ function createSetConfigCollateralEvent(
     MOCK_EVENT.transaction,
     [
       new ethereum.EventParam('poolId', ethereum.Value.fromFixedBytes(Bytes.fromHexString(poolId))),
-      new ethereum.EventParam('allowCollateral', ethereum.Value.fromBoolean(allowCollateral)),
+      new ethereum.EventParam('allowed', ethereum.Value.fromBoolean(allowed)),
       new ethereum.EventParam('maxLTV', ethereum.Value.fromUnsignedBigInt(maxLTV)),
       new ethereum.EventParam('liquidationThreshold', ethereum.Value.fromUnsignedBigInt(liquidationThreshold)),
       new ethereum.EventParam('liquidationDiscount', ethereum.Value.fromUnsignedBigInt(liquidationFee)),
@@ -104,7 +104,7 @@ describe('handleSetConfigCollateral - PoolAllowCollateral', () => {
     const liquidationThreshold = BigInt.fromI32(8000) // 80%
     const liquidationFee = BigInt.fromI32(1500) // 15%
 
-    const event = createSetConfigCollateralEvent(USDC_WETH_POOL_ID, true, maxLTV, liquidationThreshold, liquidationFee)
+    const event = createSetCollateralPoolEvent(USDC_WETH_POOL_ID, true, maxLTV, liquidationThreshold, liquidationFee)
 
     handleSetConfigCollateralHelper(event, TEST_CONFIG)
 
@@ -124,7 +124,7 @@ describe('handleSetConfigCollateral - PoolAllowCollateral', () => {
     const liquidationFee1 = BigInt.fromI32(1500)
 
     // Create initial config
-    const event1 = createSetConfigCollateralEvent(
+    const event1 = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV1,
@@ -138,7 +138,7 @@ describe('handleSetConfigCollateral - PoolAllowCollateral', () => {
     const liquidationThreshold2 = BigInt.fromI32(7500) // 75%
     const liquidationFee2 = BigInt.fromI32(1000) // 10%
 
-    const event2 = createSetConfigCollateralEvent(
+    const event2 = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV2,
@@ -162,7 +162,7 @@ describe('handleSetConfigCollateral - PoolAllowCollateral', () => {
     const liquidationFee = BigInt.fromI32(1500)
 
     // Enable first
-    const enableEvent = createSetConfigCollateralEvent(
+    const enableEvent = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV,
@@ -172,7 +172,7 @@ describe('handleSetConfigCollateral - PoolAllowCollateral', () => {
     handleSetConfigCollateralHelper(enableEvent, TEST_CONFIG)
 
     // Disable
-    const disableEvent = createSetConfigCollateralEvent(
+    const disableEvent = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       false,
       maxLTV,
@@ -233,7 +233,7 @@ describe('handleSwap - UserSwapDayData', () => {
     const maxLTV = BigInt.fromI32(7000)
     const liquidationThreshold = BigInt.fromI32(8000)
     const liquidationFee = BigInt.fromI32(1500)
-    const configEvent = createSetConfigCollateralEvent(
+    const configEvent = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV,
@@ -272,7 +272,7 @@ describe('handleSwap - UserSwapDayData', () => {
     const maxLTV = BigInt.fromI32(7000)
     const liquidationThreshold = BigInt.fromI32(8000)
     const liquidationFee = BigInt.fromI32(1500)
-    const configEvent = createSetConfigCollateralEvent(
+    const configEvent = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV,
@@ -390,7 +390,7 @@ describe('handleSwap - UserSwapDayData', () => {
     const maxLTV = BigInt.fromI32(7000)
     const liquidationThreshold = BigInt.fromI32(8000)
     const liquidationFee = BigInt.fromI32(1500)
-    const configEvent = createSetConfigCollateralEvent(
+    const configEvent = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV,
@@ -437,7 +437,7 @@ describe('handleSwap - UserSwapDayData', () => {
     const liquidationThreshold = BigInt.fromI32(8000)
     const liquidationFee = BigInt.fromI32(1500)
 
-    const configEvent1 = createSetConfigCollateralEvent(
+    const configEvent1 = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV,
@@ -447,7 +447,7 @@ describe('handleSwap - UserSwapDayData', () => {
     handleSetConfigCollateralHelper(configEvent1, TEST_CONFIG)
 
     // Create PoolAllowCollateral for WBTC/WETH pool
-    const configEvent2 = createSetConfigCollateralEvent(
+    const configEvent2 = createSetCollateralPoolEvent(
       WBTC_WETH_POOL_ID,
       true,
       maxLTV,
@@ -573,7 +573,7 @@ describe('handleSwap - UserSwapDayData', () => {
     const liquidationThreshold = BigInt.fromI32(8000)
     const liquidationFee = BigInt.fromI32(1500)
 
-    const configEvent = createSetConfigCollateralEvent(
+    const configEvent = createSetCollateralPoolEvent(
       USDC_WETH_POOL_ID,
       true,
       maxLTV,

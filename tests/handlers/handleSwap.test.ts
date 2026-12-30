@@ -3,7 +3,7 @@ import { beforeAll, describe, test } from 'matchstick-as'
 
 import { handleSetConfigCollateralHelper } from '../../src/mappings/bank'
 import { handleSwapHelper } from '../../src/mappings/swap'
-import { SetConfigCollateral as SetConfigCollateralEvent } from '../../src/types/KittycornBank/KittycornBank'
+import { SetCollateralPool as SetCollateralPoolEvent } from '../../src/types/KittycornBank/KittycornBank'
 import { Swap } from '../../src/types/PoolManager/PoolManager'
 import { Bundle, Token } from '../../src/types/schema'
 import { ZERO_BD } from '../../src/utils/constants'
@@ -71,9 +71,9 @@ const SWAP_EVENT = new Swap(
   MOCK_EVENT.receipt,
 )
 
-// Helper to create SetConfigCollateral event for enabling pool as Kittycorn collateral
-function createSetConfigCollateralEvent(poolId: string): SetConfigCollateralEvent {
-  return new SetConfigCollateralEvent(
+// Helper to create SetCollateralPool event for enabling pool as Kittycorn collateral
+function createSetCollateralPoolEvent(poolId: string): SetCollateralPoolEvent {
+  return new SetCollateralPoolEvent(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
     MOCK_EVENT.transactionLogIndex,
@@ -82,7 +82,7 @@ function createSetConfigCollateralEvent(poolId: string): SetConfigCollateralEven
     MOCK_EVENT.transaction,
     [
       new ethereum.EventParam('poolId', ethereum.Value.fromFixedBytes(Bytes.fromHexString(poolId))),
-      new ethereum.EventParam('allowCollateral', ethereum.Value.fromBoolean(true)),
+      new ethereum.EventParam('allowed', ethereum.Value.fromBoolean(true)),
       new ethereum.EventParam('maxLTV', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(7000))),
       new ethereum.EventParam('liquidationThreshold', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(8000))),
       new ethereum.EventParam('liquidationDiscount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),
@@ -108,7 +108,7 @@ describe('handleSwap', () => {
     wethEntity.save()
 
     // Create PoolAllowCollateral to enable Swap entity creation for Kittycorn pools
-    const collateralEvent = createSetConfigCollateralEvent(USDC_WETH_POOL_ID)
+    const collateralEvent = createSetCollateralPoolEvent(USDC_WETH_POOL_ID)
     handleSetConfigCollateralHelper(collateralEvent, TEST_CONFIG)
   })
 

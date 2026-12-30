@@ -447,8 +447,8 @@ describe('Bank-held positions through a liquidation transaction', () => {
         [
           new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(2))),
           new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(Address.fromString(USDC))),
-          new ethereum.EventParam('repayAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(612))),
-          new ethereum.EventParam('repayFee', ethereum.Value.fromUnsignedBigInt(ZERO_BI)),
+          new ethereum.EventParam('amount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(612))),
+          new ethereum.EventParam('fee', ethereum.Value.fromUnsignedBigInt(ZERO_BI)),
         ],
         MOCK_EVENT.receipt,
       ),

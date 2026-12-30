@@ -122,7 +122,7 @@ dataSources:
             kind: polling
             every: 18000
       eventHandlers:
-        - event: SetConfigBorrowToken(indexed address,bool,uint256)
+        - event: SetBorrowToken(indexed address,bool,uint256)
           handler: handleConfigBorrowToken
         - event: LiquidatePosition(indexed uint256,indexed uint256,indexed
             address,address,uint256,uint256,uint256,uint256,uint256)
@@ -130,13 +130,13 @@ dataSources:
         - event: Liquidate(indexed uint256,indexed uint256,indexed
             address,address,uint256,uint256,uint256,uint256,uint256)
           handler: handleLiquidate
-        - event: SetConfigCollateral(indexed bytes32,bool,uint256,uint256,uint256)
+        - event: SetCollateralPool(indexed bytes32,bool,uint256,uint256,uint256)
           handler: handleSetConfigCollateral
         - event: EnableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleEnableCollateral
         - event: DisableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleDisableCollateral
-        - event: DelistCollateral(indexed bytes32)
+        - event: DelistCollateralPool(indexed bytes32)
           handler: handleDelistCollateral
         - event: Repay(indexed uint256,indexed address,uint256,uint256)
           handler: handleRepay

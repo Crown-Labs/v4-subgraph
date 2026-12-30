@@ -618,7 +618,7 @@ function borrow(positionId: string, ulToken: string, amount: string): string {
       [
         new ethereum.EventParam('positionId', uint(positionId)),
         new ethereum.EventParam('ulToken', address(ulToken)),
-        new ethereum.EventParam('borrowAmount', uint(amount)),
+        new ethereum.EventParam('amount', uint(amount)),
       ],
       e.receipt,
     ),
@@ -640,8 +640,8 @@ function repay(positionId: string, ulToken: string, amount: string): string {
       [
         new ethereum.EventParam('positionId', uint(positionId)),
         new ethereum.EventParam('ulToken', address(ulToken)),
-        new ethereum.EventParam('repayAmount', uint(amount)),
-        new ethereum.EventParam('repayFee', uint('0')),
+        new ethereum.EventParam('amount', uint(amount)),
+        new ethereum.EventParam('fee', uint('0')),
       ],
       e.receipt,
     ),
@@ -687,8 +687,8 @@ function collectFees(positionId: string, tokenId: string, amount0: string, amoun
       [
         new ethereum.EventParam('positionId', uint(positionId)),
         new ethereum.EventParam('tokenId', uint(tokenId)),
-        new ethereum.EventParam('amount0Collect', uint(amount0)),
-        new ethereum.EventParam('amount1Collect', uint(amount1)),
+        new ethereum.EventParam('amount0', uint(amount0)),
+        new ethereum.EventParam('amount1', uint(amount1)),
       ],
       e.receipt,
     ),

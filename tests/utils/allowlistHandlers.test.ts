@@ -21,7 +21,7 @@ import {
   modifyLiquidity,
   NATIVE_USDC_POOL_ID,
   Q96,
-  setConfigCollateral,
+  setCollateralPool,
   swap,
   swapReferencePool,
   TOKENIZED_POOL_ID,
@@ -64,7 +64,7 @@ describe('allowlist: handlers on skipped or unknown pools (base-sepolia config)'
       1,
       hook,
     )
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
 
     assert.fieldEquals('Pool', TOKENIZED_POOL_ID, 'hooks', hook)
     assert.fieldEquals('Pool', TOKENIZED_POOL_ID, 'feeTier', '100')
@@ -118,9 +118,9 @@ describe('allowlist: handlers on skipped or unknown pools (base-sepolia config)'
     assert.fieldEquals('PoolManager', BASE_SEPOLIA_POOL_MANAGER, 'poolCount', '1')
   })
 
-  test('SetConfigCollateral on a pool the allowlist skips keeps the PoolAllowCollateral but never links a Pool', () => {
+  test('SetCollateralPool on a pool the allowlist skips keeps the PoolAllowCollateral but never links a Pool', () => {
     // documents current behaviour: such a pool must be put in allowedPoolIds to be indexed
-    setConfigCollateral(UNKNOWN_POOL_ID)
+    setCollateralPool(UNKNOWN_POOL_ID)
     initializePool(UNKNOWN_POOL_ID, UNKNOWN_TOKEN_A, UNKNOWN_TOKEN_B, Q96, 0)
 
     assert.notInStore('Pool', UNKNOWN_POOL_ID)
@@ -224,7 +224,7 @@ describe('tokenize derivedETH refresh (base-sepolia config)', () => {
 
   test('tUSDC is priced as a stablecoin even before a Token entity exists for its underlying', () => {
     // Aave USDC only gets a Token entity once a pool containing it is initialised or the bank emits
-    // SetConfigBorrowToken for it. tUSDC must not stay at 0 until then.
+    // SetBorrowToken for it. tUSDC must not stay at 0 until then.
     initializeReferencePool()
     initializePool(TOKENIZED_POOL_ID, TUSDC_ADDRESS, TWETH_ADDRESS, Q96, 0)
 
