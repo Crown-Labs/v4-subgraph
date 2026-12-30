@@ -5,8 +5,8 @@ import jsSha3 from 'js-sha3'
 
 const { keccak_256 } = jsSha3
 const topic0 = signature => `0x${keccak_256(signature)}`
-const SET_CONFIG_TOKENIZE = topic0('SetConfigTokenize(address,address,address)')
-const REMOVE_CONFIG_TOKENIZE = topic0('RemoveConfigTokenize(address,address,address)')
+const ADD_TOKENIZE = topic0('AddTokenize(address,address,address)')
+const REMOVE_TOKENIZE = topic0('RemoveTokenize(address,address,address)')
 const INITIALIZE = topic0('Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)')
 const BLOCKSCOUT = 'https://base-sepolia.blockscout.com/api/v2'
 // the public node, for the three view calls that check each strategy vault
@@ -121,16 +121,15 @@ if (!configOnly) {
   logs
     .sort((a, b) => a.block_number - b.block_number || a.index - b.index)
     .forEach(log => {
-      const [signature, tokenize, , ulToken] = log.topics
-      if (signature === SET_CONFIG_TOKENIZE) live.add(`${address(tokenize)}/${address(ulToken)}`)
-      if (signature === REMOVE_CONFIG_TOKENIZE) live.delete(`${address(tokenize)}/${address(ulToken)}`)
+      // both events index (tokenize, ulToken, ibToken), in that order
+      const [signature, tokenize, ulToken] = log.topics
+      if (signature === ADD_TOKENIZE) live.add(`${address(tokenize)}/${address(ulToken)}`)
+      if (signature === REMOVE_TOKENIZE) live.delete(`${address(tokenize)}/${address(ulToken)}`)
     })
   const emittedPairs = [...live]
 
-  for (const pair of tokenizes)
-    check(emittedPairs.includes(pair), `tokenizes pair ${pair} is emitted by SetConfigTokenize`)
-  for (const pair of emittedPairs)
-    check(tokenizes.includes(pair), `SetConfigTokenize pair ${pair} is in chains.ts tokenizes`)
+  for (const pair of tokenizes) check(emittedPairs.includes(pair), `tokenizes pair ${pair} is emitted by AddTokenize`)
+  for (const pair of emittedPairs) check(tokenizes.includes(pair), `AddTokenize pair ${pair} is in chains.ts tokenizes`)
 
   // the ETH price pool: an Initialize on the PoolManager whose currencies are a stablecoin and the wrapped native
   const poolManager = capture(block, /poolManagerAddress:\s*'(0x[0-9a-fA-F]{40})'/, 'poolManagerAddress').toLowerCase()
