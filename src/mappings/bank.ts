@@ -286,11 +286,11 @@ function bankPositionDebt(update: BankDebtUpdate, current: BigInt): BigInt {
     return applyDelta(current, update.fallbackDelta)
   }
 
-  const debtShare = position.value.debtShare
-  if (debtShare.isZero()) return ZERO_BI
+  const borrowShare = position.value.borrowShare
+  if (borrowShare.isZero()) return ZERO_BI
 
   // the position's token, not the event's: an earlier event in the same block may have used another token
-  const debt = bank.try_convertToDebtAmount(position.value.borrowToken, debtShare)
+  const debt = bank.try_convertToDebtAmount(position.value.borrowToken, borrowShare)
   if (debt.reverted) {
     log.warning('bankPositionDebt: convertToDebtAmount reverted for positionId {}', [update.positionId.toString()])
     return applyDelta(current, update.fallbackDelta)

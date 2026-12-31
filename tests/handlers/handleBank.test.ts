@@ -63,13 +63,13 @@ function mockTotalDebtReverts(ulToken: string): void {
     .reverts()
 }
 
-function mockBankPosition(positionId: string, borrowToken: string, debtShare: BigInt): void {
+function mockBankPosition(positionId: string, borrowToken: string, borrowShare: BigInt): void {
   const position = changetype<ethereum.Tuple>([
     ethereum.Value.fromUnsignedBigInt(BigInt.fromString(TOKEN_ID)),
     ethereum.Value.fromI32(0),
     ethereum.Value.fromAddress(Address.fromString(OWNER)),
     ethereum.Value.fromAddress(Address.fromString(borrowToken)),
-    ethereum.Value.fromUnsignedBigInt(debtShare),
+    ethereum.Value.fromUnsignedBigInt(borrowShare),
     ethereum.Value.fromAddress(Address.zero()),
     ethereum.Value.fromUnsignedBigInt(ZERO_BI),
   ])

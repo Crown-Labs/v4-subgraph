@@ -1,15 +1,15 @@
 # ABI provenance
 
-`KittycornBank.json`, `PositionManager.json`, `KittycornMigrator.json` and `Tokenize.json` come from `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, which carries the renames of the Bank, its libraries and its events and of the periphery contracts. Every chain is redeployed from that code and indexed from new start blocks, so the manifest and the mappings know only its names, apart from the legacy `LiquidatePosition` event described below.
+`KittycornBank.json`, `PositionManager.json`, `KittycornMigrator.json` and `Tokenize.json` come from `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, which carries the renames of the Bank, its libraries and its events and of the periphery contracts. `KittycornBank.json` has since followed `main` at `a67f0ff` in one name and corresponds to that revision; its section says how. Every chain is redeployed from that code and indexed from new start blocks, so the manifest and the mappings know only its names, apart from the legacy `LiquidatePosition` event described below.
 
-The four files are the `abi` arrays of that revision's Foundry build output (solc `0.8.26+commit.8a97fa7a`, as the artifacts' metadata records). They were not built for this repository: they were taken from the build of the kittycorn-contracts checkout at `52bd611` and compared with its `out/` directory on 2026-12-31 (identical). The vault, strategy and trend files were not refreshed; their sections say how they compare with `52bd611`.
+The four files are the `abi` arrays of the Foundry build output of `52bd611` (solc `0.8.26+commit.8a97fa7a`, as the artifacts' metadata records), `KittycornBank.json` apart from that one name. They were not built for this repository: they were taken from the build of the kittycorn-contracts checkout at `52bd611` and compared with its `out/` directory on 2026-12-31 (identical, before that name changed). The vault, strategy and trend files were not refreshed; their sections say how they compare with `52bd611`.
 
 ## KittycornBank.json
 
-- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`.
+- Source: `Crown-Labs/kittycorn-contracts` `main` at `a67f0ff`. The file was taken from branch `refactor/names-bank` at `52bd611` and was not rebuilt: `a67f0ff` (PR #160) names the fifth field of the struct that `getKittycornPosition` returns `borrowShare` again, the name it had before the renames of `52bd611`, and that one name was changed in the file by hand. The file was then compared on 2026-12-31 with the ABI built from `a67f0ff`: identical apart from the hand-appended `LiquidatePosition`.
 - `KittycornBank.json` is the implementation ABI (170 entries) plus the one event below (171 entries). The Bank runs behind a `TransparentUpgradeableProxy` and the proxy emits these events, so the manifest must use the **proxy** address.
-- **One event is appended by hand.** The legacy `LiquidatePosition` event (copied unchanged from the previous `KittycornBank.json`) is in the file although `52bd611` does not have it. The old arbitrum-one Bank emitted it; `subgraph.yaml` still subscribes to it for `handleLiquidatePosition`, next to `Liquidate`, and `graph build` rejects a signature the ABI does not have. No Bank deployed from `52bd611` emits it. It can go together with that handler, its test and the arbitrum-one config in `src/utils/chains.ts`.
-- Command, from the build output of kittycorn-contracts at `52bd611`:
+- **One event is appended by hand.** The legacy `LiquidatePosition` event (copied unchanged from the previous `KittycornBank.json`) is in the file although `a67f0ff` does not have it. The old arbitrum-one Bank emitted it; `subgraph.yaml` still subscribes to it for `handleLiquidatePosition`, next to `Liquidate`, and `graph build` rejects a signature the ABI does not have. No Bank deployed from `a67f0ff` emits it. It can go together with that handler, its test and the arbitrum-one config in `src/utils/chains.ts`.
+- Command, from the build output of kittycorn-contracts at `a67f0ff`. The file was first written this way at `52bd611`; on 2026-12-31 the last line, run on the ABI built from `a67f0ff`, gave the present file byte for byte:
 
   ```bash
   jq '.abi' out/KittycornBank.sol/KittycornBank.json > KittycornBank.new.json
@@ -23,8 +23,7 @@ The four files are the `abi` arrays of that revision's Foundry build output (sol
     - `SetConfigCollateral` is now `SetCollateralPool(bytes32 indexed poolId, bool allowed, uint256 maxLTV, uint256 liquidationThreshold, uint256 liquidationDiscount)`, param `allowCollateral` → `allowed`.
     - `DelistCollateral` is now `DelistCollateralPool(bytes32 indexed poolId)`.
   - Same topic, renamed params: `Borrow` (`borrowAmount` → `amount`), `Repay` (`repayAmount` → `amount`, `repayFee` → `fee`), `CollectPositionFees` (`amount0Collect` → `amount0`, `amount1Collect` → `amount1`).
-  - `getKittycornPosition` returns the same struct with the field `borrowShare` renamed `debtShare`.
-  - Unchanged: `Liquidate`, `EnableCollateral`, `DisableCollateral`, `SettleBadDebt`, `IncreasePositionLiquidity`, `DecreasePositionLiquidity`, `DepositMargin`, `WithdrawMargin`, and the views the mappings call (`getTotalDebtBalance`, `convertToDebtAmount`, `getPositionValue`, `getOraclePrice`).
+  - Unchanged: `Liquidate`, `EnableCollateral`, `DisableCollateral`, `SettleBadDebt`, `IncreasePositionLiquidity`, `DecreasePositionLiquidity`, `DepositMargin`, `WithdrawMargin`, and the views the mappings call (`getKittycornPosition`, `getTotalDebtBalance`, `convertToDebtAmount`, `getPositionValue`, `getOraclePrice`).
   - `SetConfigTokenize` and `RemoveConfigTokenize` are now `AddTokenize` and `RemoveTokenize(address indexed tokenize, address indexed ulToken, address indexed ibToken)`: new topics, and `ulToken` moved from the third indexed value to the second. The manifest does not subscribe to them; `scripts/verify-base-sepolia-config.mjs` reads them.
   - Not subscribed and not handled: `RemoveBorrowToken` (was `RemoveConfigBorrowToken`) and the events added since `83888e7` (`SettleUnpricedToken`, `SetMinHealthFactor`, `SetOracleHook`, `SetSingleCollateralBorrower`).
   - The entity fields that share a name with an old param (`PoolAllowCollateral.allowCollateral`, `BorrowAsset.allowBorrow` and `borrowFee`, `LiquidityPosition.borrowAmount`) are this subgraph's schema and keep their names.
@@ -42,7 +41,7 @@ The four files are the `abi` arrays of that revision's Foundry build output (sol
 ## PositionManager.json
 
 - This is the Kittycorn position manager (`KittycornPositionManager`), not Uniswap's: the file it replaces already carried `bank()` and the `InvalidKittycornBankAddress` error. The revision of that earlier file was not recorded here.
-- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, the same build output as `KittycornBank.json` above. The file is the unmodified `KittycornPositionManager` ABI (85 entries):
+- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, the build output `KittycornBank.json` above was taken from. The file is the unmodified `KittycornPositionManager` ABI (85 entries):
 
   ```bash
   jq '.abi' out/KittycornPositionManager.sol/KittycornPositionManager.json > abis/PositionManager.json
@@ -53,7 +52,7 @@ The four files are the `abi` arrays of that revision's Foundry build output (sol
 
 ## KittycornMigrator.json
 
-- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, the same build output as `KittycornBank.json` above. The file is the unmodified `KittycornMigrator` ABI (16 entries):
+- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, the build output `KittycornBank.json` above was taken from. The file is the unmodified `KittycornMigrator` ABI (16 entries):
 
   ```bash
   jq '.abi' out/KittycornMigrator.sol/KittycornMigrator.json > abis/KittycornMigrator.json
@@ -89,7 +88,7 @@ The four files are the `abi` arrays of that revision's Foundry build output (sol
 
 ## Tokenize.json
 
-- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, the same build output as `KittycornBank.json` above.
+- Source: `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, the build output `KittycornBank.json` above was taken from.
 - The file is the unmodified `Tokenize` ABI (76 entries). The subgraph uses it only for the `convertToAssets` view, to price a tToken share at the underlying times the vault rate. The earlier `abis/Tokenize.json` was removed with the Earn indexing, and no Tokenize events are indexed.
 - Command, from the build output of kittycorn-contracts at `52bd611`:
 

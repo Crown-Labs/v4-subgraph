@@ -672,7 +672,7 @@
             "internalType": "address"
           },
           {
-            "name": "debtShare",
+            "name": "borrowShare",
             "type": "uint256",
             "internalType": "uint256"
           },
