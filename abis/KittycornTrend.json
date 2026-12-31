@@ -30,6 +30,19 @@
   },
   {
     "type": "function",
+    "name": "MAX_FILL_DAYS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "SCALE",
     "inputs": [],
     "outputs": [
@@ -102,6 +115,24 @@
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "fill",
+    "inputs": [
+      {
+        "name": "_token",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_closes",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -212,6 +243,37 @@
   },
   {
     "type": "event",
+    "name": "Fill",
+    "inputs": [
+      {
+        "name": "token",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "day",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "fast",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "slow",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "OwnershipTransferStarted",
     "inputs": [
       {
@@ -250,7 +312,7 @@
   },
   {
     "type": "event",
-    "name": "TrendSeeded",
+    "name": "Seed",
     "inputs": [
       {
         "name": "token",
@@ -281,7 +343,7 @@
   },
   {
     "type": "event",
-    "name": "TrendUpdated",
+    "name": "Update",
     "inputs": [
       {
         "name": "token",
@@ -318,7 +380,7 @@
   },
   {
     "type": "error",
-    "name": "InvalidBank",
+    "name": "InvalidAddress",
     "inputs": []
   },
   {
@@ -372,6 +434,11 @@
   {
     "type": "error",
     "name": "TrendNotSeeded",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "TrendStale",
     "inputs": []
   }
 ]

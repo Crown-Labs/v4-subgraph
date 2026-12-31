@@ -1,8 +1,8 @@
 import { Address, BigInt, Bytes, ethereum } from '@graphprotocol/graph-ts'
 import { afterEach, assert, clearStore, describe, newMockEvent, test } from 'matchstick-as'
 
-import { handleTrendSeededHelper, handleTrendUpdatedHelper } from '../../src/mappings/trend'
-import { TrendSeeded, TrendUpdated } from '../../src/types/KittycornTrend/KittycornTrend'
+import { handleTrendSeedHelper, handleTrendUpdateHelper } from '../../src/mappings/trend'
+import { Seed, Update } from '../../src/types/KittycornTrend/KittycornTrend'
 import { TrendDayData } from '../../src/types/schema'
 import { BASE_SEPOLIA_SEED_INPUT } from './trendSeedInput'
 
@@ -58,8 +58,8 @@ function seedInput(): Bytes {
   return Bytes.fromHexString(SEED_SELECTOR + encoded.toHexString().slice(2 + 64))
 }
 
-function seeded(input: Bytes, day: i32 = DAY, fast: string = SEED_FAST, slow: string = SEED_SLOW): TrendSeeded {
-  const event = changetype<TrendSeeded>(newMockEvent())
+function seeded(input: Bytes, day: i32 = DAY, fast: string = SEED_FAST, slow: string = SEED_SLOW): Seed {
+  const event = changetype<Seed>(newMockEvent())
   event.address = Address.fromString(TREND)
   event.transaction.input = input
   event.parameters = [
@@ -71,8 +71,8 @@ function seeded(input: Bytes, day: i32 = DAY, fast: string = SEED_FAST, slow: st
   return event
 }
 
-function updated(day: i32, price: i32, fast: string, slow: string): TrendUpdated {
-  const event = changetype<TrendUpdated>(newMockEvent())
+function updated(day: i32, price: i32, fast: string, slow: string): Update {
+  const event = changetype<Update>(newMockEvent())
   event.address = Address.fromString(TREND)
   event.parameters = [
     new ethereum.EventParam('token', ethereum.Value.fromAddress(Address.fromString(WETH))),
@@ -90,7 +90,7 @@ describe('KittycornTrend', () => {
   })
 
   test('rebuilds the daily history from the seed call and ends on the averages of the contract', () => {
-    handleTrendSeededHelper(seeded(seedInput()))
+    handleTrendSeedHelper(seeded(seedInput()))
 
     assert.entityCount('TrendDayData', COUNT)
     // the first close: no average has its whole period yet
@@ -124,11 +124,11 @@ describe('KittycornTrend', () => {
   })
 
   test('reads the history out of the seed transaction that Base Sepolia mined', () => {
-    // what the contract holds after it: average(WETH) and the TrendSeeded event
+    // what the contract held after it: average(WETH) and the event, which was named TrendSeeded then
     const day = 20795
     const fast = '1530662039439201586360'
     const slow = '1678421959987009648680'
-    handleTrendSeededHelper(seeded(Bytes.fromHexString(BASE_SEPOLIA_SEED_INPUT), day, fast, slow))
+    handleTrendSeedHelper(seeded(Bytes.fromHexString(BASE_SEPOLIA_SEED_INPUT), day, fast, slow))
 
     assert.entityCount('TrendDayData', 399)
     const first = dayId(day - 398)
@@ -157,9 +157,9 @@ describe('KittycornTrend', () => {
   })
 
   test('adds a row for every day an update takes in, with the price of that update', () => {
-    handleTrendSeededHelper(seeded(seedInput()))
+    handleTrendSeedHelper(seeded(seedInput()))
 
-    handleTrendUpdatedHelper(updated(DAY + 1, 3200, NEXT_FAST, NEXT_SLOW))
+    handleTrendUpdateHelper(updated(DAY + 1, 3200, NEXT_FAST, NEXT_SLOW))
     assert.entityCount('TrendDayData', COUNT + 1)
     assert.fieldEquals('TrendDayData', dayId(DAY + 1), 'price', '320000000000')
     assert.fieldEquals('TrendDayData', dayId(DAY + 1), 'fast', NEXT_FAST)
@@ -169,7 +169,7 @@ describe('KittycornTrend', () => {
     assert.fieldEquals('Trend', WETH, 'uptrend', 'false')
 
     // three days pass before the next update: the two days in between are stepped from the stored averages
-    handleTrendUpdatedHelper(updated(DAY + 4, 3300, FILL_FAST[2], FILL_SLOW[2]))
+    handleTrendUpdateHelper(updated(DAY + 4, 3300, FILL_FAST[2], FILL_SLOW[2]))
     assert.entityCount('TrendDayData', COUNT + 4)
     for (let i = 0; i < 3; i++) {
       const id = dayId(DAY + 2 + i)
@@ -185,14 +185,14 @@ describe('KittycornTrend', () => {
 
   test('keeps the trend and writes no history when the seed was not a direct call', () => {
     // a multisig's execTransaction selector: the closes are not in this transaction's own input
-    handleTrendSeededHelper(seeded(Bytes.fromHexString('0x6a761202')))
+    handleTrendSeedHelper(seeded(Bytes.fromHexString('0x6a761202')))
 
     assert.entityCount('TrendDayData', 0)
     assert.fieldEquals('Trend', WETH, 'fast', SEED_FAST)
     assert.fieldEquals('Trend', WETH, 'uptrend', 'true')
 
     // updates still add their days
-    handleTrendUpdatedHelper(updated(DAY + 1, 3200, NEXT_FAST, NEXT_SLOW))
+    handleTrendUpdateHelper(updated(DAY + 1, 3200, NEXT_FAST, NEXT_SLOW))
     assert.entityCount('TrendDayData', 1)
     assert.fieldEquals('TrendDayData', dayId(DAY + 1), 'fast', NEXT_FAST)
   })

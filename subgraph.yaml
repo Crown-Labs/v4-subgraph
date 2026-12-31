@@ -174,10 +174,10 @@ dataSources:
         - name: KittycornTrend
           file: ./abis/KittycornTrend.json
       eventHandlers:
-        - event: TrendSeeded(indexed address,uint256,uint256,uint256)
-          handler: handleTrendSeeded
-        - event: TrendUpdated(indexed address,uint256,uint256,uint256,uint256)
-          handler: handleTrendUpdated
+        - event: Seed(indexed address,uint256,uint256,uint256)
+          handler: handleTrendSeed
+        - event: Update(indexed address,uint256,uint256,uint256,uint256)
+          handler: handleTrendUpdate
 templates:
   - kind: ethereum/contract
     name: KittycornVault

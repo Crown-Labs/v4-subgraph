@@ -1,6 +1,6 @@
 import { BigInt, ByteArray, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
-import { TrendSeeded, TrendUpdated } from '../types/KittycornTrend/KittycornTrend'
+import { Seed, Update } from '../types/KittycornTrend/KittycornTrend'
 import { Trend, TrendDayData } from '../types/schema'
 import { ZERO_BI } from '../utils/constants'
 
@@ -8,8 +8,9 @@ import { ZERO_BI } from '../utils/constants'
 const FAST_DAYS = 12
 const SLOW_DAYS = 26
 const SCALE = BigInt.fromString('10000000000')
-// Days nobody updated on take the price of the next update; the contract stops filling after this many.
-const MAX_FILL_DAYS = 365
+// Days nobody updated on take the price of the next update. One update takes in at most this many days: past that
+// the contract reverts until its owner has filled the skipped days.
+const MAX_FILL_DAYS = 3
 const SECONDS_PER_DAY = BigInt.fromI32(86400)
 const TWO = BigInt.fromI32(2)
 
@@ -18,12 +19,12 @@ const SEED_SELECTOR = '0xe52b284b'
 // A function's arguments are encoded like a tuple without its leading offset word; ethereum.decode wants that word.
 const TUPLE_OFFSET = '0x0000000000000000000000000000000000000000000000000000000000000020'
 
-export function handleTrendSeeded(event: TrendSeeded): void {
-  handleTrendSeededHelper(event)
+export function handleTrendSeed(event: Seed): void {
+  handleTrendSeedHelper(event)
 }
 
-export function handleTrendUpdated(event: TrendUpdated): void {
-  handleTrendUpdatedHelper(event)
+export function handleTrendUpdate(event: Update): void {
+  handleTrendUpdateHelper(event)
 }
 
 // One day of an exponential moving average, as KittycornTrend._next computes it. `price` is in oracle units.
@@ -36,7 +37,7 @@ function nextAverage(value: BigInt, price: BigInt, days: i32): BigInt {
 }
 
 // The closes passed to seed(), or an empty list when the transaction is not a direct call of it (a multisig, say).
-function seedCloses(event: TrendSeeded): BigInt[] {
+function seedCloses(event: Seed): BigInt[] {
   const input = event.transaction.input
   if (input.length <= 4 || !input.toHexString().startsWith(SEED_SELECTOR)) return []
   const tuple = ByteArray.fromHexString(TUPLE_OFFSET).concat(Bytes.fromUint8Array(input.subarray(4)))
@@ -83,7 +84,7 @@ function saveTrend(token: Bytes, day: BigInt, fast: BigInt, slow: BigInt, event:
 
 // A token received its history. The daily rows repeat KittycornTrend._seedAverage over the closes: each average is
 // the plain mean of its first period, then one step per close.
-export function handleTrendSeededHelper(event: TrendSeeded): void {
+export function handleTrendSeedHelper(event: Seed): void {
   const token = event.params.token
   const closes = seedCloses(event)
   let fast = ZERO_BI
@@ -112,9 +113,9 @@ export function handleTrendSeededHelper(event: TrendSeeded): void {
     )
   }
   if (closes.length == 0) {
-    log.warning('TrendSeeded {}: no history, the seed was not a direct call', [token.toHexString()])
+    log.warning('Seed {}: no history, the seed was not a direct call', [token.toHexString()])
   } else if (fast != event.params.fast || slow != event.params.slow) {
-    log.error('TrendSeeded {}: the history gives {} / {}, the contract has {} / {}', [
+    log.error('Seed {}: the history gives {} / {}, the contract has {} / {}', [
       token.toHexString(),
       fast.toString(),
       slow.toString(),
@@ -126,7 +127,7 @@ export function handleTrendSeededHelper(event: TrendSeeded): void {
 }
 
 // The contract took in every day up to `day`, each at `price`. One row per day; the last has the event's own values.
-export function handleTrendUpdatedHelper(event: TrendUpdated): void {
+export function handleTrendUpdateHelper(event: Update): void {
   const token = event.params.token
   const last = event.params.day
   const price = event.params.price
