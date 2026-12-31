@@ -1012,40 +1012,6 @@
   },
   {
     "type": "function",
-    "name": "getSwapMinAmountOut",
-    "inputs": [
-      {
-        "name": "_tokenIn",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_tokenOut",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_amountIn",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_slippage",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "getTokenizeByUlToken",
     "inputs": [
       {
@@ -3181,11 +3147,6 @@
         "internalType": "uint256"
       }
     ]
-  },
-  {
-    "type": "error",
-    "name": "InvalidSlippage",
-    "inputs": []
   },
   {
     "type": "error",
