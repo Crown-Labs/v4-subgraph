@@ -702,8 +702,8 @@ type StrategyVault @entity {
   # first Deposit; 0 until the vault has one
   launchedAtTimestamp: BigInt!
   launchedAtBlock: BigInt!
-  # the vault's value and shares after its last event or hourly poll. FeeAccrued reports both before the supply
-  # change of its own transaction, so the Deposit or RedeemFunded that follows moves them on
+  # the vault's value and shares after its last event or hourly poll. AccrueFees reports both before the supply
+  # change of its own transaction, so the Deposit or FundRedeem that follows moves them on
   totalAssets: BigInt!
   totalSupply: BigInt!
   # asset per share, decimal adjusted; 1 while the vault has no shares
@@ -720,7 +720,7 @@ type StrategyVault @entity {
   # the strategy's Bank position; 0 when the Bank holds none for it (never opened, fully removed or liquidated)
   positionId: BigInt!
   tokenId: BigInt!
-  # ExecutionLossCharged.lossRatio (1e27 scale); 0 after an owner reset
+  # ChargeExecutionLoss.lossRatio (1e27 scale); 0 after an owner reset
   executionLossRatio: BigInt!
   # accounts with shares, a pending request or an unclaimed amount. The vault's own address, which escrows requested
   # shares, is not an account
@@ -730,7 +730,7 @@ type StrategyVault @entity {
 }
 
 # One row per vault per hour: id = <vault>-<hourIndex>, hourIndex = floor(timestamp / 3600).
-# Written by the hourly poll; each FeeAccrued, Deposit and RedeemFunded in that hour refreshes the totals. A vault
+# Written by the hourly poll; each AccrueFees, Deposit and FundRedeem in that hour refreshes the totals. A vault
 # without shares has no share price and gets no rows.
 type StrategyVaultHourData @entity {
   id: ID!
@@ -810,10 +810,10 @@ type StrategyActivity @entity(immutable: true) {
   # vault shares moved (DEPOSIT, REDEEM_*, CLAIM); Tokenize shares on MARGIN_DEPOSIT and MARGIN_WITHDRAW
   shares: BigInt
   liquidity: BigInt
-  # net market-token exposure, raw signed: before from Rebalanced.previousExposure, after from strategy.getBalance() at the block
+  # net market-token exposure, raw signed: before from Rebalance.previousExposure, after from strategy.getBalance() at the block
   exposureBefore: BigInt
   exposureAfter: BigInt
-  # EXECUTION_LOSS: ExecutionLossCharged.lossRatio after the charge. EXECUTION_LOSS_RESET: the ratio before the reset
+  # EXECUTION_LOSS: ChargeExecutionLoss.lossRatio after the charge. EXECUTION_LOSS_RESET: the ratio before the reset
   lossRatio: BigInt
 }
 

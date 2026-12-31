@@ -21,23 +21,24 @@ import {
   LiquidationFields,
 } from '../../src/mappings/bank'
 import {
-  handleStrategyCashReturnedHelper,
-  handleStrategyCashSwappedHelper,
-  handleStrategyExecutionLossChargedHelper,
-  handleStrategyExecutionLossResetHelper,
-  handleStrategyLiquidityChangedHelper,
-  handleStrategyRebalancedHelper,
+  handleStrategyAddLiquidityHelper,
+  handleStrategyChargeExecutionLossHelper,
+  handleStrategyRebalanceHelper,
+  handleStrategyRemoveLiquidityHelper,
+  handleStrategyResetExecutionLossHelper,
+  handleStrategyReturnCashHelper,
+  handleStrategySwapCashHelper,
+  handleStrategyVaultAccrueFeesHelper,
+  handleStrategyVaultCancelRedeemHelper,
   handleStrategyVaultDepositHelper,
-  handleStrategyVaultFeeAccruedHelper,
+  handleStrategyVaultFundRedeemHelper,
+  handleStrategyVaultFundStrategyHelper,
   handleStrategyVaultHourlySnapshotHelper,
   handleStrategyVaultInit,
   handleStrategyVaultInitHelper,
-  handleStrategyVaultPausedHelper,
-  handleStrategyVaultPerformanceFeeRealizedHelper,
-  handleStrategyVaultRedeemCanceledHelper,
-  handleStrategyVaultRedeemFundedHelper,
+  handleStrategyVaultRealizePerformanceFeeHelper,
   handleStrategyVaultRedeemRequestHelper,
-  handleStrategyVaultStrategyFundedHelper,
+  handleStrategyVaultSetPausedHelper,
   handleStrategyVaultTransferHelper,
   handleStrategyVaultWithdrawHelper,
 } from '../../src/mappings/strategy'
@@ -59,22 +60,23 @@ import {
   StrategyVaultHourData,
 } from '../../src/types/schema'
 import {
-  CashReturned,
-  CashSwapped,
-  ExecutionLossCharged,
-  ExecutionLossReset,
-  LiquidityChanged,
-  Rebalanced,
+  AddLiquidity,
+  ChargeExecutionLoss,
+  Rebalance,
+  RemoveLiquidity,
+  ResetExecutionLoss,
+  ReturnCash,
+  SwapCash,
 } from '../../src/types/templates/KittycornStrategy/KittycornStrategy'
 import {
+  AccrueFees,
+  CancelRedeem,
   Deposit,
-  FeeAccrued,
-  Paused,
-  PerformanceFeeRealized,
-  RedeemCanceled,
-  RedeemFunded,
+  FundRedeem,
+  FundStrategy,
+  RealizePerformanceFee,
   RedeemRequest,
-  StrategyFunded,
+  SetPaused,
   Transfer,
   Withdraw,
 } from '../../src/types/templates/KittycornVault/KittycornVault'
@@ -270,16 +272,10 @@ function transfer(from: string, to: string, value: string): void {
   )
 }
 
-function feeAccrued(
-  managementShare: string,
-  performanceShare: string,
-  highWaterMark: string,
-  totalAssets: string,
-  totalSupply: string,
-): void {
+function accrueFees(managementShare: string, totalAssets: string, totalSupply: string): void {
   const e = meta(VAULT_ADDRESS)
-  handleStrategyVaultFeeAccruedHelper(
-    new FeeAccrued(
+  handleStrategyVaultAccrueFeesHelper(
+    new AccrueFees(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -288,8 +284,6 @@ function feeAccrued(
       e.transaction,
       [
         new ethereum.EventParam('managementShare', uint(managementShare)),
-        new ethereum.EventParam('performanceShare', uint(performanceShare)),
-        new ethereum.EventParam('highWaterMark', uint(highWaterMark)),
         new ethereum.EventParam('totalAssets', uint(totalAssets)),
         new ethereum.EventParam('totalSupply', uint(totalSupply)),
       ],
@@ -322,9 +316,9 @@ function depositEvent(owner: string, assets: string, shares: string): string {
   return activityId(e)
 }
 
-// A deposit as the vault emits it: FeeAccrued with the totals before the mint, the mint, then Deposit.
+// A deposit as the vault emits it: AccrueFees with the totals before the mint, the mint, then Deposit.
 function deposit(owner: string, assets: string, shares: string, assetsBefore: string, supplyBefore: string): string {
-  feeAccrued('0', '0', '1000000000000000000000', assetsBefore, supplyBefore)
+  accrueFees('0', assetsBefore, supplyBefore)
   transfer(ZERO, owner, shares)
   return depositEvent(owner, assets, shares)
 }
@@ -359,12 +353,12 @@ function requestRedeem(controller: string, owner: string, shares: string): strin
   return redeemRequestEvent(controller, owner, shares)
 }
 
-// A cancellation: the escrowed shares go to the receiver, then RedeemCanceled.
+// A cancellation: the escrowed shares go to the receiver, then CancelRedeem.
 function cancelRedeem(controller: string, receiver: string, share: string): string {
   transfer(VAULT, receiver, share)
   const e = meta(VAULT_ADDRESS)
-  handleStrategyVaultRedeemCanceledHelper(
-    new RedeemCanceled(
+  handleStrategyVaultCancelRedeemHelper(
+    new CancelRedeem(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -383,10 +377,10 @@ function cancelRedeem(controller: string, receiver: string, share: string): stri
   return activityId(e)
 }
 
-function redeemFundedEvent(controller: string, share: string, asset: string): string {
+function fundRedeemEvent(controller: string, share: string, amount: string): string {
   const e = meta(VAULT_ADDRESS)
-  handleStrategyVaultRedeemFundedHelper(
-    new RedeemFunded(
+  handleStrategyVaultFundRedeemHelper(
+    new FundRedeem(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -396,7 +390,7 @@ function redeemFundedEvent(controller: string, share: string, asset: string): st
       [
         new ethereum.EventParam('controller', address(controller)),
         new ethereum.EventParam('share', uint(share)),
-        new ethereum.EventParam('asset', uint(asset)),
+        new ethereum.EventParam('amount', uint(amount)),
       ],
       e.receipt,
     ),
@@ -405,17 +399,17 @@ function redeemFundedEvent(controller: string, share: string, asset: string): st
   return activityId(e)
 }
 
-// A funding as the vault emits it: FeeAccrued with the totals before the burn, the burn from escrow, RedeemFunded.
+// A funding as the vault emits it: AccrueFees with the totals before the burn, the burn from escrow, FundRedeem.
 function fundRedeem(
   controller: string,
   share: string,
-  asset: string,
+  amount: string,
   assetsBefore: string,
   supplyBefore: string,
 ): string {
-  feeAccrued('0', '0', '1000000000000000000000', assetsBefore, supplyBefore)
+  accrueFees('0', assetsBefore, supplyBefore)
   transfer(VAULT, ZERO, share)
-  return redeemFundedEvent(controller, share, asset)
+  return fundRedeemEvent(controller, share, amount)
 }
 
 function claim(controller: string, receiver: string, assets: string, shares: string): string {
@@ -442,10 +436,10 @@ function claim(controller: string, receiver: string, assets: string, shares: str
   return activityId(e)
 }
 
-function strategyFunded(amount: string): string {
+function fundStrategy(amount: string): string {
   const e = meta(VAULT_ADDRESS)
-  handleStrategyVaultStrategyFundedHelper(
-    new StrategyFunded(
+  handleStrategyVaultFundStrategyHelper(
+    new FundStrategy(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -460,10 +454,10 @@ function strategyFunded(amount: string): string {
   return activityId(e)
 }
 
-function paused(value: boolean): string {
+function setPaused(value: boolean): string {
   const e = meta(VAULT_ADDRESS)
-  handleStrategyVaultPausedHelper(
-    new Paused(
+  handleStrategyVaultSetPausedHelper(
+    new SetPaused(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -478,22 +472,26 @@ function paused(value: boolean): string {
   return activityId(e)
 }
 
-function liquidityChanged(strategy: string, positionId: string, tokenId: string, increase: boolean): string {
+// AddLiquidity and RemoveLiquidity carry the same params.
+function liquidityParams(positionId: string, tokenId: string, liquidity: string): ethereum.EventParam[] {
+  return [
+    new ethereum.EventParam('positionId', uint(positionId)),
+    new ethereum.EventParam('tokenId', uint(tokenId)),
+    new ethereum.EventParam('liquidity', uint(liquidity)),
+  ]
+}
+
+function addLiquidity(strategy: string, positionId: string, tokenId: string, liquidity: string): string {
   const e = meta(Address.fromString(strategy))
-  handleStrategyLiquidityChangedHelper(
-    new LiquidityChanged(
+  handleStrategyAddLiquidityHelper(
+    new AddLiquidity(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
       e.logType,
       e.block,
       e.transaction,
-      [
-        new ethereum.EventParam('positionId', uint(positionId)),
-        new ethereum.EventParam('tokenId', uint(tokenId)),
-        new ethereum.EventParam('increase', ethereum.Value.fromBoolean(increase)),
-        new ethereum.EventParam('liquidity', uint('443491333938')),
-      ],
+      liquidityParams(positionId, tokenId, liquidity),
       e.receipt,
     ),
     CONFIG,
@@ -501,10 +499,28 @@ function liquidityChanged(strategy: string, positionId: string, tokenId: string,
   return activityId(e)
 }
 
-function rebalanced(increase: boolean, amount: string, previousExposure: string): string {
+function removeLiquidity(strategy: string, positionId: string, tokenId: string, liquidity: string): string {
+  const e = meta(Address.fromString(strategy))
+  handleStrategyRemoveLiquidityHelper(
+    new RemoveLiquidity(
+      e.address,
+      e.logIndex,
+      e.transactionLogIndex,
+      e.logType,
+      e.block,
+      e.transaction,
+      liquidityParams(positionId, tokenId, liquidity),
+      e.receipt,
+    ),
+    CONFIG,
+  )
+  return activityId(e)
+}
+
+function rebalance(isIncrease: boolean, amount: string, previousExposure: string): string {
   const e = meta(STRATEGY_ADDRESS)
-  handleStrategyRebalancedHelper(
-    new Rebalanced(
+  handleStrategyRebalanceHelper(
+    new Rebalance(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -512,7 +528,7 @@ function rebalanced(increase: boolean, amount: string, previousExposure: string)
       e.block,
       e.transaction,
       [
-        new ethereum.EventParam('increase', ethereum.Value.fromBoolean(increase)),
+        new ethereum.EventParam('isIncrease', ethereum.Value.fromBoolean(isIncrease)),
         new ethereum.EventParam('amount', uint(amount)),
         new ethereum.EventParam(
           'previousExposure',
@@ -526,10 +542,10 @@ function rebalanced(increase: boolean, amount: string, previousExposure: string)
   return activityId(e)
 }
 
-function cashReturned(amount: string): string {
+function returnCash(amount: string): string {
   const e = meta(STRATEGY_ADDRESS)
-  handleStrategyCashReturnedHelper(
-    new CashReturned(
+  handleStrategyReturnCashHelper(
+    new ReturnCash(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -544,10 +560,10 @@ function cashReturned(amount: string): string {
   return activityId(e)
 }
 
-function cashSwapped(tokenIn: string, tokenOut: string, amountIn: string, amountOut: string): string {
+function swapCash(tokenIn: string, tokenOut: string, amountIn: string, amountOut: string): string {
   const e = meta(STRATEGY_ADDRESS)
-  handleStrategyCashSwappedHelper(
-    new CashSwapped(
+  handleStrategySwapCashHelper(
+    new SwapCash(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -567,10 +583,10 @@ function cashSwapped(tokenIn: string, tokenOut: string, amountIn: string, amount
   return activityId(e)
 }
 
-function executionLossCharged(amount: string, lossRatio: string): string {
+function chargeExecutionLoss(amount: string, lossRatio: string): string {
   const e = meta(STRATEGY_ADDRESS)
-  handleStrategyExecutionLossChargedHelper(
-    new ExecutionLossCharged(
+  handleStrategyChargeExecutionLossHelper(
+    new ChargeExecutionLoss(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -585,10 +601,10 @@ function executionLossCharged(amount: string, lossRatio: string): string {
   return activityId(e)
 }
 
-function executionLossReset(previousLossRatio: string): string {
+function resetExecutionLoss(previousLossRatio: string): string {
   const e = meta(STRATEGY_ADDRESS)
-  handleStrategyExecutionLossResetHelper(
-    new ExecutionLossReset(
+  handleStrategyResetExecutionLossHelper(
+    new ResetExecutionLoss(
       e.address,
       e.logIndex,
       e.transactionLogIndex,
@@ -796,7 +812,7 @@ function accountId(account: string): string {
 // The strategy's first addLiquidity: it opens Bank position 1 on NFT 4.
 function openVaultPosition(): void {
   bankPosition('1', '4', STRATEGY)
-  liquidityChanged(STRATEGY, '1', '4', true)
+  addLiquidity(STRATEGY, '1', '4', '443491333938')
 }
 
 describe('strategy vault templates', () => {
@@ -947,8 +963,8 @@ describe('strategy vault events', () => {
     clearStore()
   })
 
-  test('the first deposit: FeeAccrued reports an empty vault, then the mint and Deposit set the totals', () => {
-    feeAccrued('0', '0', '1000000000000000000000', '0', '0')
+  test('the first deposit: AccrueFees reports an empty vault, then the mint and Deposit set the totals', () => {
+    accrueFees('0', '0', '0')
 
     // an empty pair is not a share price: no hour row, price stays 1
     assert.fieldEquals('StrategyVault', VAULT, 'sharePrice', '1')
@@ -990,8 +1006,8 @@ describe('strategy vault events', () => {
     deposit(ALICE, '100', '100000000', '0', '0')
     requestRedeem(ALICE, ALICE, '50000000')
     const e = meta(VAULT_ADDRESS)
-    handleStrategyVaultPerformanceFeeRealizedHelper(
-      new PerformanceFeeRealized(
+    handleStrategyVaultRealizePerformanceFeeHelper(
+      new RealizePerformanceFee(
         e.address,
         e.logIndex,
         e.transactionLogIndex,
@@ -1001,32 +1017,32 @@ describe('strategy vault events', () => {
         [
           new ethereum.EventParam('controller', address(ALICE)),
           new ethereum.EventParam('recipient', address(BOB)),
-          new ethereum.EventParam('assets', uint('3')),
+          new ethereum.EventParam('amount', uint('3')),
         ],
         e.receipt,
       ),
       CONFIG,
     )
     transfer(VAULT, ZERO, '50000000')
-    redeemFundedEvent(ALICE, '50000000', '47')
+    fundRedeemEvent(ALICE, '50000000', '47')
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '50')
     assert.fieldEquals('StrategyVault', VAULT, 'reservedAsset', '47')
     assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeAssets', '3')
   })
 
-  test('a later deposit: FeeAccrued reports the totals before the mint, and the fee shares it minted', () => {
+  test('a later deposit: AccrueFees reports the totals before the mint, and the fee shares it minted', () => {
     deposit(ALICE, '100000000', '100000000000000', '0', '0')
     now += 600
     // the strategy has invested since; later events of the hour refresh the totals and read nothing
     mockBalance('51242100', '17250326', '900000000000000')
 
-    // fee shares are minted to the recipient before FeeAccrued, which counts them in its totalSupply
+    // fee shares are minted to the recipient before AccrueFees, which counts them in its totalSupply
     transfer(ZERO, BOB, '2000000000')
-    feeAccrued('1500000000', '500000000', '1010000000000000000000', '102000000', '100002000000000')
+    accrueFees('2000000000', '102000000', '100002000000000')
 
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '102000000')
     assert.fieldEquals('StrategyVault', VAULT, 'totalSupply', '100002000000000')
-    assert.fieldEquals('StrategyVault', VAULT, 'cumulativeManagementFeeShare', '1500000000')
+    assert.fieldEquals('StrategyVault', VAULT, 'cumulativeManagementFeeShare', '2000000000')
     const priceBefore = vault().sharePrice.toString()
     assert.stringEquals(priceBefore.slice(0, 10), '1.01997960')
     assert.stringEquals(StrategyVaultHourData.load(HOUR_ID)!.sharePrice.toString(), priceBefore)
@@ -1049,15 +1065,15 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'holderCount', '2')
   })
 
-  test('funding a request: FeeAccrued reports the totals before the burn (kcETHLONG seed values)', () => {
+  test('funding a request: AccrueFees reports the totals before the burn (kcETHLONG seed values)', () => {
     deposit(ALICE, '42785330', '42785330000000', '0', '0')
     requestRedeem(ALICE, ALICE, '8557066000000')
     now += 60
 
     transfer(ZERO, BOB, '162805')
-    feeAccrued('162805', '0', '1000000000000000000000', '42487122', '42785330162805')
+    accrueFees('162805', '42487122', '42785330162805')
     transfer(VAULT, ZERO, '4278533000000')
-    const id = redeemFundedEvent(ALICE, '4278533000000', '4248712')
+    const id = fundRedeemEvent(ALICE, '4278533000000', '4248712')
 
     // the chain after the transaction: totalSupply 38506797162805, and the funded cash has left the vault's value
     assert.fieldEquals('StrategyVault', VAULT, 'totalSupply', '38506797162805')
@@ -1196,22 +1212,22 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'totalSupply', '0')
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '1')
     assert.fieldEquals('StrategyVault', VAULT, 'sharePrice', '1')
-    // the hour's row is the FeeAccrued point from before the burn
+    // the hour's row is the AccrueFees point from before the burn
     assert.fieldEquals('StrategyVaultHourData', NEXT_HOUR_ID, 'totalSupply', '100000000000000')
     assert.fieldEquals('StrategyVaultHourData', NEXT_HOUR_ID, 'sharePrice', '1')
   })
 
   test('pause, unpause and funding the strategy', () => {
-    const pauseId = paused(true)
+    const pauseId = setPaused(true)
     assert.fieldEquals('StrategyVault', VAULT, 'paused', 'true')
     assert.fieldEquals('StrategyActivity', pauseId, 'type', 'PAUSE')
     assert.assertTrue(activity(pauseId).account === null)
 
-    const unpauseId = paused(false)
+    const unpauseId = setPaused(false)
     assert.fieldEquals('StrategyVault', VAULT, 'paused', 'false')
     assert.fieldEquals('StrategyActivity', unpauseId, 'type', 'UNPAUSE')
 
-    const fundId = strategyFunded('34228261')
+    const fundId = fundStrategy('34228261')
     assert.fieldEquals('StrategyActivity', fundId, 'type', 'STRATEGY_FUND')
     assert.fieldEquals('StrategyActivity', fundId, 'token', USDC)
     assert.fieldEquals('StrategyActivity', fundId, 'amount', '34228261')
@@ -1231,9 +1247,9 @@ describe('strategy account events', () => {
     clearStore()
   })
 
-  test('the first liquidity increase names the Bank position; a removal does not', () => {
+  test('the first AddLiquidity names the Bank position; a RemoveLiquidity does not', () => {
     bankPosition('1', '4', STRATEGY)
-    const addId = liquidityChanged(STRATEGY, '1', '4', true)
+    const addId = addLiquidity(STRATEGY, '1', '4', '443491333938')
 
     assert.fieldEquals('StrategyVault', VAULT, 'positionId', '1')
     assert.fieldEquals('StrategyVault', VAULT, 'tokenId', '4')
@@ -1246,21 +1262,60 @@ describe('strategy account events', () => {
     collateral('1', '4', STRATEGY, false)
     assert.fieldEquals('StrategyVault', VAULT, 'positionId', '0')
     assert.fieldEquals('StrategyVault', VAULT, 'tokenId', '0')
-    const removeId = liquidityChanged(STRATEGY, '1', '4', false)
+    const removeId = removeLiquidity(STRATEGY, '1', '4', '443491333938')
     assert.fieldEquals('StrategyVault', VAULT, 'positionId', '0')
+    assert.fieldEquals('StrategyVault', VAULT, 'tokenId', '0')
     assert.fieldEquals('StrategyActivity', removeId, 'type', 'LIQUIDITY_REMOVE')
+    assert.fieldEquals('StrategyActivity', removeId, 'liquidity', '443491333938')
 
     // the next position gets its own link
-    liquidityChanged(STRATEGY, '7', '9', true)
+    addLiquidity(STRATEGY, '7', '9', '443491333938')
     assert.fieldEquals('StrategyVault', VAULT, 'positionId', '7')
     assert.fieldEquals('StrategyVault', VAULT, 'tokenId', '9')
     assert.fieldEquals('StrategyBankPosition', '7', 'vault', VAULT)
     assert.entityCount('StrategyBankPosition', 2)
   })
 
+  test('a later AddLiquidity on the same position adds its row and keeps the one link', () => {
+    addLiquidity(STRATEGY, '1', '4', '443491333938')
+
+    const id = addLiquidity(STRATEGY, '1', '4', '21000000000')
+
+    assert.fieldEquals('StrategyVault', VAULT, 'positionId', '1')
+    assert.fieldEquals('StrategyVault', VAULT, 'tokenId', '4')
+    assert.entityCount('StrategyBankPosition', 1)
+    assert.fieldEquals('StrategyActivity', id, 'type', 'LIQUIDITY_ADD')
+    assert.fieldEquals('StrategyActivity', id, 'vault', VAULT)
+    assert.fieldEquals('StrategyActivity', id, 'liquidity', '21000000000')
+    assert.assertTrue(activity(id).account === null)
+    assert.assertTrue(activity(id).token === null)
+    assert.assertTrue(activity(id).amount === null)
+    assert.entityCount('StrategyActivity', 2)
+    assert.fieldEquals('StrategyVault', VAULT, 'txCount', '2')
+  })
+
+  test('a partial RemoveLiquidity records its liquidity and leaves the vault position in place', () => {
+    addLiquidity(STRATEGY, '1', '4', '443491333938')
+
+    // no DisableCollateral before it: the Bank still holds the position
+    const id = removeLiquidity(STRATEGY, '1', '4', '143491333938')
+
+    assert.fieldEquals('StrategyVault', VAULT, 'positionId', '1')
+    assert.fieldEquals('StrategyVault', VAULT, 'tokenId', '4')
+    assert.entityCount('StrategyBankPosition', 1)
+    assert.fieldEquals('StrategyActivity', id, 'type', 'LIQUIDITY_REMOVE')
+    assert.fieldEquals('StrategyActivity', id, 'vault', VAULT)
+    assert.fieldEquals('StrategyActivity', id, 'liquidity', '143491333938')
+    assert.assertTrue(activity(id).account === null)
+    assert.assertTrue(activity(id).token === null)
+    assert.assertTrue(activity(id).amount === null)
+    assert.entityCount('StrategyActivity', 2)
+    assert.fieldEquals('StrategyVault', VAULT, 'txCount', '2')
+  })
+
   test('a rebalance records the exposure before and after', () => {
     mockBalance('51242100', '17250326', '900000000000000')
-    const increaseId = rebalanced(true, '11766237169413390', '12666237169413390')
+    const increaseId = rebalance(true, '11766237169413390', '12666237169413390')
 
     assert.fieldEquals('StrategyActivity', increaseId, 'type', 'REBALANCE_INCREASE')
     assert.fieldEquals('StrategyActivity', increaseId, 'amount', '11766237169413390')
@@ -1269,7 +1324,7 @@ describe('strategy account events', () => {
     assert.fieldEquals('StrategyActivity', increaseId, 'exposureAfter', '900000000000000')
 
     mockBalance('51242100', '0', '-250000000000000')
-    const reduceId = rebalanced(false, '17000000', '-12000000000000000')
+    const reduceId = rebalance(false, '17000000', '-12000000000000000')
     assert.fieldEquals('StrategyActivity', reduceId, 'type', 'REBALANCE_REDUCE')
     assert.fieldEquals('StrategyActivity', reduceId, 'exposureBefore', '-12000000000000000')
     assert.fieldEquals('StrategyActivity', reduceId, 'exposureAfter', '-250000000000000')
@@ -1278,45 +1333,46 @@ describe('strategy account events', () => {
   test('a rebalance still records when the strategy cannot value its position', () => {
     createMockedFunction(STRATEGY_ADDRESS, 'getBalance', 'getBalance():(uint256,uint256,int256)').reverts()
 
-    const id = rebalanced(true, '1000', '5000')
+    const id = rebalance(true, '1000', '5000')
 
     assert.fieldEquals('StrategyActivity', id, 'exposureBefore', '5000')
     assert.assertTrue(activity(id).exposureAfter === null)
   })
 
   test('idle-cash swaps and cash returned to the vault', () => {
-    const swapId = cashSwapped(USDC, WETH, '17114130', '11767054535584069')
+    const swapId = swapCash(USDC, WETH, '17114130', '11767054535584069')
     assert.fieldEquals('StrategyActivity', swapId, 'type', 'CASH_SWAP')
     assert.fieldEquals('StrategyActivity', swapId, 'token', USDC)
     assert.fieldEquals('StrategyActivity', swapId, 'amount', '17114130')
     assert.fieldEquals('StrategyActivity', swapId, 'tokenOut', WETH)
     assert.fieldEquals('StrategyActivity', swapId, 'amountOut', '11767054535584069')
 
-    const returnId = cashReturned('5000000')
+    const returnId = returnCash('5000000')
     assert.fieldEquals('StrategyActivity', returnId, 'type', 'CASH_RETURN')
     assert.fieldEquals('StrategyActivity', returnId, 'token', USDC)
     assert.fieldEquals('StrategyActivity', returnId, 'amount', '5000000')
   })
 
   test('the execution-loss budget follows the charges and the owner reset', () => {
-    const chargeId = executionLossCharged('90936', '2125401542449354190982344')
+    const chargeId = chargeExecutionLoss('90936', '2125401542449354190982344')
     assert.fieldEquals('StrategyVault', VAULT, 'executionLossRatio', '2125401542449354190982344')
     assert.fieldEquals('StrategyActivity', chargeId, 'type', 'EXECUTION_LOSS')
     assert.fieldEquals('StrategyActivity', chargeId, 'token', USDC)
     assert.fieldEquals('StrategyActivity', chargeId, 'amount', '90936')
     assert.fieldEquals('StrategyActivity', chargeId, 'lossRatio', '2125401542449354190982344')
 
-    executionLossCharged('330', '2133130895000606180968570')
+    chargeExecutionLoss('330', '2133130895000606180968570')
     assert.fieldEquals('StrategyVault', VAULT, 'executionLossRatio', '2133130895000606180968570')
 
-    const resetId = executionLossReset('2133130895000606180968570')
+    const resetId = resetExecutionLoss('2133130895000606180968570')
     assert.fieldEquals('StrategyVault', VAULT, 'executionLossRatio', '0')
     assert.fieldEquals('StrategyActivity', resetId, 'type', 'EXECUTION_LOSS_RESET')
     assert.fieldEquals('StrategyActivity', resetId, 'lossRatio', '2133130895000606180968570')
   })
 
   test('an event from an account that is not a configured strategy writes nothing', () => {
-    liquidityChanged(ALICE, '1', '4', true)
+    addLiquidity(ALICE, '1', '4', '443491333938')
+    removeLiquidity(ALICE, '1', '4', '443491333938')
 
     assert.entityCount('StrategyActivity', 0)
     assert.entityCount('StrategyBankPosition', 0)

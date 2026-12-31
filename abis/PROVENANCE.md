@@ -1,8 +1,8 @@
 # ABI provenance
 
-`KittycornBank.json`, `PositionManager.json`, `KittycornMigrator.json` and `Tokenize.json` come from `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, which carries the renames of the Bank, its libraries and its events and of the periphery contracts. `KittycornBank.json` has since followed `main` at `a67f0ff` in one name and corresponds to that revision; its section says how. Every chain is redeployed from that code and indexed from new start blocks, so the manifest and the mappings know only its names, apart from the legacy `LiquidatePosition` event described below.
+`KittycornBank.json`, `PositionManager.json`, `KittycornMigrator.json` and `Tokenize.json` come from `Crown-Labs/kittycorn-contracts` branch `refactor/names-bank` at `52bd611`, which carries the renames of the Bank, its libraries and its events and of the periphery contracts. `KittycornBank.json` has since followed `main` at `a67f0ff` in one name and corresponds to that revision; its section says how. `KittycornVault.json` and `KittycornStrategy.json` come from the revisions that carry the renames of the strategy area, `883979e` and `67c4d55` (branch `refactor/strategy-names`, PR #168); their section says how. Every chain is redeployed from that code and indexed from new start blocks, so the manifest and the mappings know only its names, apart from the legacy `LiquidatePosition` event described below.
 
-The four files are the `abi` arrays of the Foundry build output of `52bd611` (solc `0.8.26+commit.8a97fa7a`, as the artifacts' metadata records), `KittycornBank.json` apart from that one name. They were not built for this repository: they were taken from the build of the kittycorn-contracts checkout at `52bd611` and compared with its `out/` directory on 2026-12-31 (identical, before that name changed). The vault, strategy and trend files were not refreshed; their sections say how they compare with `52bd611`.
+The four files of `52bd611` are the `abi` arrays of its Foundry build output (solc `0.8.26+commit.8a97fa7a`, as the artifacts' metadata records), `KittycornBank.json` apart from that one name. They were not built for this repository: they were taken from the build of the kittycorn-contracts checkout at `52bd611` and compared with its `out/` directory on 2026-12-31 (identical, before that name changed). The trend file was not refreshed; its section says how it compares with `52bd611`.
 
 ## KittycornBank.json
 
@@ -63,20 +63,33 @@ The four files are the `abi` arrays of the Foundry build output of `52bd611` (so
 
 ## KittycornVault.json and KittycornStrategy.json
 
-- Source: `Crown-Labs/kittycorn-contracts` branch `feat/ktc-bonds` at `db901d0` (head of PR #72, stacked on #71 and #69). The three base-sepolia strategy vaults deployed on 2026-12-08 (`strategyVaults` in `src/utils/chains.ts`) were deployed from this revision.
-- Built with Foundry `forge 1.4.4-stable`, solc `0.8.26` (the repository's `via_ir` profile). The files are the `abi` arrays of that build's own output, unmodified:
+- Source: `Crown-Labs/kittycorn-contracts`. `KittycornStrategy.json` comes from branch `refactor/strategy-names` at `67c4d55` (PR #168), which carries the renames of the strategy area, and `KittycornVault.json` from `883979e`. In these ABIs `883979e` differs from `67c4d55` only in the vaults' constructors (a vault takes the address of its strategy where it took the strategy's settings); the four strategy ABIs are byte for byte the same at both.
+- The ABIs were handed over on 2026-12-31 (`67c4d55`) and 2027-01-01 (`883979e`) as one `abi` array per deployable contract of each revision's build: the vaults `DowntrendHedgeVault`, `TrendFollowingLongVault`, `HoldVault` and `SingleCollateralHedgeVault`, and their strategies `DowntrendHedgeStrategy`, `TrendFollowingLongStrategy`, `HoldStrategy` and `SingleCollateralHedgeStrategy`. They were not built for this repository, and no ABI of a base contract came with them.
+- Each file holds the entries the four contracts have in common, identical in all four, in the order of the first. No constructor is among them, so the vault file is the same from either revision:
 
   ```bash
-  jq '.abi' out/KittycornVault.sol/KittycornVault.json > abis/KittycornVault.json
-  jq '.abi' out/KittycornStrategy.sol/KittycornStrategy.json > abis/KittycornStrategy.json
+  jq -s '.[0] - (.[0] - .[1]) - (.[0] - .[2]) - (.[0] - .[3])' \
+    DowntrendHedgeVault.json TrendFollowingLongVault.json HoldVault.json SingleCollateralHedgeVault.json \
+    > abis/KittycornVault.json
+  jq -s '.[0] - (.[0] - .[1]) - (.[0] - .[2]) - (.[0] - .[3])' \
+    DowntrendHedgeStrategy.json TrendFollowingLongStrategy.json HoldStrategy.json SingleCollateralHedgeStrategy.json \
+    > abis/KittycornStrategy.json
   ```
 
-- `KittycornVault.json` (99 entries) is the base vault. The Hold vault (`HoldVault`) adds four views (`accountReference`, `marketToken`, `pendingReference`, `referenceMarket`) and no event, so the one ABI serves the three vaults.
-- `KittycornStrategy.json` (43 entries) is the base strategy account. The three policy contracts add their `rebalance` function (and `exposureBps`) and no event, so the one ABI serves the three strategies.
-- Events the manifest subscribes to. Vault: `Transfer`, `Deposit`, `Withdraw`, `RedeemRequest`, `RedeemCanceled`, `RedeemFunded`, `StrategyFunded`, `FeeAccrued`, `Paused`. Strategy: `LiquidityChanged`, `Rebalanced`, `CashReturned`, `CashSwapped`, `ExecutionLossCharged`, `ExecutionLossReset`.
-- `FeeAccrued(uint256 managementShare, uint256 performanceShare, uint256 highWaterMark, uint256 totalAssets, uint256 totalSupply)` has five values and `CashSwapped` exists only from `3b35e48` on. A vault built from an earlier revision emits a three-value `FeeAccrued` under another topic, which this manifest does not match.
-- Not subscribed: `Approval`, `OperatorSet`, `RedeemRequestsRestricted`, `FeeRecipientSet`, the ownership events and the strategy's `KeeperSet`.
-- Not refreshed with the Bank file. Compared on 2026-12-31 with the ABIs of the four vaults and the four strategies at kittycorn-contracts `52bd611` (`HoldVault`, `DowntrendHedgeVault`, `SingleCollateralHedgeVault`, `TrendFollowingLongVault` and their strategies): every event the manifest subscribes to, and every view the mappings call, has the same signature there. The strategies no longer have `KeeperSet(address indexed)`; the vaults have `KeeperSet(address indexed keeper, bool allowed)` and `SwapperSet(address indexed swapper)`. None of the three is subscribed.
+- `KittycornVault.json` (125 entries: 83 functions, 19 events, 23 errors) serves the four vaults, because every event of each is in it. What one vault has alone is left out: its constructor, HoldVault's four views (`accountReference`, `marketToken`, `pendingReference`, `referenceMarket`) and SingleCollateralHedgeVault's `minLiquidity()`.
+- `KittycornStrategy.json` (46 entries: 29 functions, 7 events, 10 errors) serves the four strategies in the same way. Left out: the constructors, `trend()` (every strategy but Hold), `exposureBps()` (TrendFollowingLong), `PRICE_WINDOW()`, `releaseMargin(uint256)`, `twapSqrtPriceX96()` and the error `MarginRequired` (SingleCollateralHedge), and the error `OutstandingDebt` (Hold).
+- Events the manifest subscribes to. Vault: `Transfer`, `Deposit`, `Withdraw`, `RedeemRequest`, `CancelRedeem`, `FundRedeem`, `FundStrategy`, `AccrueFees`, `RealizePerformanceFee`, `SetPaused`. Strategy: `AddLiquidity`, `RemoveLiquidity`, `Rebalance`, `ReturnCash`, `SwapCash`, `ChargeExecutionLoss`, `ResetExecutionLoss`.
+- Not subscribed: `Approval`, `OperatorSet`, `RestrictRedeemRequests`, `SetFeeRecipient`, `SetKeeper`, `SetSwapper`, `SetFullSwapSlippageBps` and the ownership events.
+- Changes against the previous files that matter to the manifest and the mappings. Those were the base contracts `KittycornVault` and `KittycornStrategy` built from branch `feat/ktc-bonds` at `db901d0` (99 and 43 entries), with `PerformanceFeeRealized` of PR #128 added to the vault file:
+  - Renamed events the manifest subscribes to. Same types and order, new topics:
+    - Vault: `RedeemCanceled` is now `CancelRedeem(address indexed controller, address indexed receiver, uint256 share)`, `RedeemFunded` is now `FundRedeem(address indexed controller, uint256 share, uint256 amount)` (param `asset` → `amount`), `StrategyFunded` is now `FundStrategy(uint256 amount)`, `PerformanceFeeRealized` is now `RealizePerformanceFee(address indexed controller, address indexed recipient, uint256 amount)` (param `assets` → `amount`) and `Paused` is now `SetPaused(bool paused)`.
+    - Strategy: `Rebalanced` is now `Rebalance(bool isIncrease, uint256 amount, int256 previousExposure)` (param `increase` → `isIncrease`), `CashReturned` is now `ReturnCash(uint256 amount)`, `CashSwapped` is now `SwapCash(address indexed tokenIn, address indexed tokenOut, uint256 amountIn, uint256 amountOut)`, `ExecutionLossCharged` is now `ChargeExecutionLoss(uint256 amount, uint256 lossRatio)` and `ExecutionLossReset` is now `ResetExecutionLoss(uint256 previousLossRatio)`.
+  - `FeeAccrued(uint256 managementShare, uint256 performanceShare, uint256 highWaterMark, uint256 totalAssets, uint256 totalSupply)` is now `AccrueFees(uint256 managementShare, uint256 totalAssets, uint256 totalSupply)`. `performanceShare` was always zero and `highWaterMark` never moved while the vault had shares. The contract dropped both, with the views `highWaterMark()`, `cumulativePerformanceFeeShare()` and `feeShareOf(address)`: `managementFeeShareOf(address)` replaces the last, and `pendingFee()` returns the management shares alone. `StrategyVault.highWaterMark` and `cumulativePerformanceFeeShare` left the schema with them. `cumulativeManagementFeeShare()` and `cumulativePerformanceFeeAssets()` stay.
+  - `LiquidityChanged(uint256 indexed positionId, uint256 indexed tokenId, bool increase, uint256 liquidity)` is now two events without the flag, `AddLiquidity(uint256 indexed positionId, uint256 indexed tokenId, uint256 liquidity)` and `RemoveLiquidity` with the same params. Each has its own handler.
+  - Unchanged: `Transfer`, `Deposit`, `Withdraw`, `RedeemRequest`, and the views the mappings call (the vault's `symbol`, `name`, `decimals`, `asset`, `strategy`, `totalAssets` and `totalSupply`; the strategy's `config`, `getBalance` and `getLpBalance`).
+  - Renamed and not subscribed: `FeeRecipientSet` is now `SetFeeRecipient` and `RedeemRequestsRestricted` is now `RestrictRedeemRequests`. The strategy's `KeeperSet(address indexed keeper)` is gone; the vault has `SetKeeper(address indexed keeper, bool isAllowed)`, `SetSwapper(address indexed swapper)` and `SetFullSwapSlippageBps(uint16 fullSwapSlippageBps)`.
+  - A vault or strategy deployed from an earlier revision emits the old names under other topics. Of its events this manifest matches only `Transfer`, `Deposit`, `Withdraw` and `RedeemRequest`.
+- `RealizePerformanceFee.amount` and the net amount in `FundRedeem` together are the gross settlement of a redemption. The indexed `reservedAsset` field counts user redemption claims only.
 
 ## KittycornTrend.json
 
@@ -100,5 +113,3 @@ The four files are the `abi` arrays of the Foundry build output of `52bd611` (so
 - arbitrum-one runs an older Tokenize without `convertToAssets`; see the `tokenizeRateFromVault` comment in `src/utils/chains.ts`.
 
 Refresh a file whenever its contract's source changes, then rerun `yarn codegen` so renamed params fail to compile instead of decoding silently.
-
-The vault ABI also includes `PerformanceFeeRealized(address,address,uint256)` from kittycorn-contracts PR #128. Its assets and the net assets in `RedeemFunded` together represent the gross settlement. The indexed `reservedAsset` field counts user redemption claims only.
