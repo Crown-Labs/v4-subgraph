@@ -19,7 +19,7 @@ import {
   mockBaseSepoliaTokens,
   modifyLiquidity,
   Q96,
-  setConfigCollateral,
+  setCollateralPool,
   swap,
   TOKENIZED_POOL_ID,
   TUSDC_ADDRESS,
@@ -84,7 +84,7 @@ describe('interval rows are written from the saved state of the same event', () 
   })
 
   test('KittycornDayData after handleModifyLiquidity on a collateral pool carries the updated collateral and TVL', () => {
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
     modifyLiquidity(TOKENIZED_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
 
     assert.assertTrue(kpm().totalValueLockedUSD.gt(BigDecimal.zero()), 'setup: Kittycorn TVL added')
@@ -97,14 +97,14 @@ describe('interval rows are written from the saved state of the same event', () 
 
   test('KittycornDayData after configuring a pool that already holds liquidity carries the new collateral', () => {
     modifyLiquidity(TOKENIZED_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
 
     assert.assertTrue(kpm().totalCollateralUSD.gt(BigDecimal.zero()), 'setup: collateral added')
     assert.stringEquals(KittycornDayData.load(dayId())!.collateralUSD.toString(), kpm().totalCollateralUSD.toString())
   })
 
   test('KittycornDayData after a swap on a collateral pool carries the updated collateral and TVL', () => {
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
     modifyLiquidity(TOKENIZED_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
     swap(TOKENIZED_POOL_ID, Q96, 0)
 
@@ -121,7 +121,7 @@ describe('handleKittycornDailySnapshot', () => {
     mockBaseSepoliaTokens()
     initializeReferencePool()
     initializePool(TOKENIZED_POOL_ID, TUSDC_ADDRESS, TWETH_ADDRESS, Q96, 0)
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
     modifyLiquidity(TOKENIZED_POOL_ID, BASE_SEPOLIA_KITTYCORN_PM)
   })
 
@@ -168,8 +168,8 @@ describe('handleKittycornDailySnapshot', () => {
         [
           new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1))),
           new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(Address.fromString(TUSDC_ADDRESS))),
-          new ethereum.EventParam('repayAmount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(5000000))),
-          new ethereum.EventParam('repayFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1000000))),
+          new ethereum.EventParam('amount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(5000000))),
+          new ethereum.EventParam('fee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1000000))),
         ],
         MOCK_EVENT.receipt,
       ),
@@ -203,7 +203,7 @@ describe('Kittycorn TVL and collateral aggregates follow pool TVL through swaps'
   })
 
   test('totalCollateralETH equals the collateral pool TVL after liquidity, a swap, and more liquidity', () => {
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
     modifyLiquidity(TOKENIZED_POOL_ID)
     assertClose(kpm().totalCollateralETH, pool().totalValueLockedETH, 'after first liquidity')
 
@@ -252,12 +252,12 @@ describe('Kittycorn TVL and collateral aggregates follow pool TVL through swaps'
     modifyLiquidity(TOKENIZED_POOL_ID)
     assert.fieldEquals('KittycornPositionManager', BASE_SEPOLIA_KITTYCORN_PM, 'totalCollateralETH', '0')
 
-    setConfigCollateral(TOKENIZED_POOL_ID)
-    assertClose(kpm().totalCollateralETH, pool().totalValueLockedETH, 'right after SetConfigCollateral')
+    setCollateralPool(TOKENIZED_POOL_ID)
+    assertClose(kpm().totalCollateralETH, pool().totalValueLockedETH, 'right after SetCollateralPool')
     assert.fieldEquals('KittycornPositionManager', BASE_SEPOLIA_KITTYCORN_PM, 'poolCount', '1')
 
-    // a second SetConfigCollateral (parameter change) must not add the TVL again
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    // a second SetCollateralPool (parameter change) must not add the TVL again
+    setCollateralPool(TOKENIZED_POOL_ID)
     assertClose(kpm().totalCollateralETH, pool().totalValueLockedETH, 'after reconfiguring')
     assert.fieldEquals('KittycornPositionManager', BASE_SEPOLIA_KITTYCORN_PM, 'poolCount', '1')
 

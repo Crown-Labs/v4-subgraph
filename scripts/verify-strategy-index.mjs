@@ -197,19 +197,20 @@ const VAULT_EVENTS = {
   Deposit: topic0('Deposit(address,address,uint256,uint256)'),
   Withdraw: topic0('Withdraw(address,address,address,uint256,uint256)'),
   RedeemRequest: topic0('RedeemRequest(address,address,uint256,address,uint256)'),
-  RedeemCanceled: topic0('RedeemCanceled(address,address,uint256)'),
-  RedeemFunded: topic0('RedeemFunded(address,uint256,uint256)'),
-  StrategyFunded: topic0('StrategyFunded(uint256)'),
-  FeeAccrued: topic0('FeeAccrued(uint256,uint256,uint256,uint256,uint256)'),
-  Paused: topic0('Paused(bool)'),
+  CancelRedeem: topic0('CancelRedeem(address,address,uint256)'),
+  FundRedeem: topic0('FundRedeem(address,uint256,uint256)'),
+  FundStrategy: topic0('FundStrategy(uint256)'),
+  AccrueFees: topic0('AccrueFees(uint256,uint256,uint256)'),
+  SetPaused: topic0('SetPaused(bool)'),
 }
 const STRATEGY_EVENTS = {
-  LiquidityChanged: topic0('LiquidityChanged(uint256,uint256,bool,uint256)'),
-  Rebalanced: topic0('Rebalanced(bool,uint256,int256)'),
-  CashReturned: topic0('CashReturned(uint256)'),
-  CashSwapped: topic0('CashSwapped(address,address,uint256,uint256)'),
-  ExecutionLossCharged: topic0('ExecutionLossCharged(uint256,uint256)'),
-  ExecutionLossReset: topic0('ExecutionLossReset(uint256)'),
+  AddLiquidity: topic0('AddLiquidity(uint256,uint256,uint256)'),
+  RemoveLiquidity: topic0('RemoveLiquidity(uint256,uint256,uint256)'),
+  Rebalance: topic0('Rebalance(bool,uint256,int256)'),
+  ReturnCash: topic0('ReturnCash(uint256)'),
+  SwapCash: topic0('SwapCash(address,address,uint256,uint256)'),
+  ChargeExecutionLoss: topic0('ChargeExecutionLoss(uint256,uint256)'),
+  ResetExecutionLoss: topic0('ResetExecutionLoss(uint256)'),
 }
 // Bank events whose first indexed parameter is the positionId
 const BANK_EVENTS = {
@@ -286,9 +287,8 @@ for (const [vault, strategy] of strategyVaults) {
   const data = await gql(`{
     strategyVault(id: "${vault}", ${at}) {
       strategy symbol name decimals asset assetDecimals marketToken marketDecimals launchedAtBlock totalAssets
-      totalSupply sharePrice highWaterMark cumulativeManagementFeeShare cumulativePerformanceFeeShare
-      pendingRedeemShare pendingRequestCount reservedAsset paused positionId tokenId executionLossRatio holderCount
-      txCount
+      totalSupply sharePrice cumulativeManagementFeeShare pendingRedeemShare pendingRequestCount reservedAsset paused
+      positionId tokenId executionLossRatio holderCount txCount
     }
     strategyVaultAccounts(first: 1000, where: { vault: "${vault}" }, ${at}) {
       account shares pendingShare claimableShare claimableAsset depositedAsset claimedAsset
@@ -342,9 +342,7 @@ for (const [vault, strategy] of strategyVaults) {
     ['totalSupply', vault, 'totalSupply()'],
     ['pendingRedeemShare', vault, 'pendingRedeemShare()'],
     ['reservedAsset', vault, 'reservedAsset()'],
-    ['highWaterMark', vault, 'highWaterMark()'],
     ['cumulativeManagementFeeShare', vault, 'cumulativeManagementFeeShare()'],
-    ['cumulativePerformanceFeeShare', vault, 'cumulativePerformanceFeeShare()'],
     ['executionLossRatio', strategy, 'executionLossRatio()'],
     // a liquidated position stays in the strategy until it opens the next one; the index clears it at once
     ['positionId', strategy, 'positionId()', closed],
@@ -464,11 +462,10 @@ for (const [vault, strategy] of strategyVaults) {
       indexed.launchedAtBlock === String(launched),
       `launchedAtBlock ${indexed.launchedAtBlock} vs first Deposit log ${launched}`,
     )
-    const fees = of(vaultLogs, VAULT_EVENTS.FeeAccrued)
+    const fees = of(vaultLogs, VAULT_EVENTS.AccrueFees)
     say(
-      indexed.cumulativeManagementFeeShare === String(sum(fees, log => log.data[0])) &&
-        indexed.cumulativePerformanceFeeShare === String(sum(fees, log => log.data[1])),
-      `cumulative fee shares ${indexed.cumulativeManagementFeeShare} / ${indexed.cumulativePerformanceFeeShare} vs the ${fees.length} FeeAccrued logs`,
+      indexed.cumulativeManagementFeeShare === String(sum(fees, log => log.data[0])),
+      `cumulativeManagementFeeShare ${indexed.cumulativeManagementFeeShare} vs the ${fees.length} AccrueFees logs`,
     )
 
     // the row every subscribed log must have produced
@@ -482,37 +479,40 @@ for (const [vault, strategy] of strategyVaults) {
         expected.set(log.id, row('CLAIM', { account: topicAddress(c), token: asset, amount: d[0], shares: d[1] }))
       if (signature === VAULT_EVENTS.RedeemRequest)
         expected.set(log.id, row('REDEEM_REQUEST', { account: topicAddress(a), shares: d[1] }))
-      if (signature === VAULT_EVENTS.RedeemCanceled)
+      if (signature === VAULT_EVENTS.CancelRedeem)
         expected.set(log.id, row('REDEEM_CANCEL', { account: topicAddress(a), shares: d[0] }))
-      if (signature === VAULT_EVENTS.RedeemFunded)
+      if (signature === VAULT_EVENTS.FundRedeem)
         expected.set(log.id, row('REDEEM_FUND', { account: topicAddress(a), token: asset, amount: d[1], shares: d[0] }))
-      if (signature === VAULT_EVENTS.StrategyFunded)
+      if (signature === VAULT_EVENTS.FundStrategy)
         expected.set(log.id, row('STRATEGY_FUND', { token: asset, amount: d[0] }))
-      if (signature === VAULT_EVENTS.Paused) expected.set(log.id, row(d[0] === 1n ? 'PAUSE' : 'UNPAUSE', {}))
+      if (signature === VAULT_EVENTS.SetPaused) expected.set(log.id, row(d[0] === 1n ? 'PAUSE' : 'UNPAUSE', {}))
     }
     const positionIds = new Set()
     for (const log of strategyLogs) {
       const [signature, a, b] = log.topics
       const d = log.data
-      if (signature === STRATEGY_EVENTS.LiquidityChanged) {
-        if (d[0] === 1n) positionIds.add(BigInt(a))
-        expected.set(log.id, row(d[0] === 1n ? 'LIQUIDITY_ADD' : 'LIQUIDITY_REMOVE', { liquidity: d[1] }))
+      // both liquidity events index the positionId and the tokenId: the data is the liquidity alone
+      if (signature === STRATEGY_EVENTS.AddLiquidity) {
+        positionIds.add(BigInt(a))
+        expected.set(log.id, row('LIQUIDITY_ADD', { liquidity: d[0] }))
       }
-      if (signature === STRATEGY_EVENTS.Rebalanced)
+      if (signature === STRATEGY_EVENTS.RemoveLiquidity)
+        expected.set(log.id, row('LIQUIDITY_REMOVE', { liquidity: d[0] }))
+      if (signature === STRATEGY_EVENTS.Rebalance)
         expected.set(
           log.id,
           row(d[0] === 1n ? 'REBALANCE_INCREASE' : 'REBALANCE_REDUCE', { amount: d[1], exposureBefore: signed(d[2]) }),
         )
-      if (signature === STRATEGY_EVENTS.CashReturned)
+      if (signature === STRATEGY_EVENTS.ReturnCash)
         expected.set(log.id, row('CASH_RETURN', { token: asset, amount: d[0] }))
-      if (signature === STRATEGY_EVENTS.CashSwapped)
+      if (signature === STRATEGY_EVENTS.SwapCash)
         expected.set(
           log.id,
           row('CASH_SWAP', { token: topicAddress(a), amount: d[0], tokenOut: topicAddress(b), amountOut: d[1] }),
         )
-      if (signature === STRATEGY_EVENTS.ExecutionLossCharged)
+      if (signature === STRATEGY_EVENTS.ChargeExecutionLoss)
         expected.set(log.id, row('EXECUTION_LOSS', { token: asset, amount: d[0], lossRatio: d[1] }))
-      if (signature === STRATEGY_EVENTS.ExecutionLossReset)
+      if (signature === STRATEGY_EVENTS.ResetExecutionLoss)
         expected.set(log.id, row('EXECUTION_LOSS_RESET', { lossRatio: d[0] }))
     }
     // the underlyings of the collateral pool's two currencies, for the fee rows: the Bank's registry names them

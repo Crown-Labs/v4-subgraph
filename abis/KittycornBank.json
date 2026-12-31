@@ -6,19 +6,6 @@
   },
   {
     "type": "function",
-    "name": "PERCENT_PRECISION",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "accrueDebtFee",
     "inputs": [
       {
@@ -34,6 +21,29 @@
         "internalType": "uint256"
       }
     ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "addTokenize",
+    "inputs": [
+      {
+        "name": "_tokenize",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_ulToken",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_ibToken",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
     "stateMutability": "nonpayable"
   },
   {
@@ -299,6 +309,25 @@
   },
   {
     "type": "function",
+    "name": "debtFeeBps",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "debtFeeRemainder",
     "inputs": [
       {
@@ -363,7 +392,7 @@
   },
   {
     "type": "function",
-    "name": "delistCollateral",
+    "name": "delistCollateralPool",
     "inputs": [
       {
         "name": "_poolKey",
@@ -455,7 +484,7 @@
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "positionId",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -790,57 +819,6 @@
   },
   {
     "type": "function",
-    "name": "getMarginRatio",
-    "inputs": [
-      {
-        "name": "_poolKey",
-        "type": "tuple",
-        "internalType": "struct PoolKey",
-        "components": [
-          {
-            "name": "currency0",
-            "type": "address",
-            "internalType": "Currency"
-          },
-          {
-            "name": "currency1",
-            "type": "address",
-            "internalType": "Currency"
-          },
-          {
-            "name": "fee",
-            "type": "uint24",
-            "internalType": "uint24"
-          },
-          {
-            "name": "tickSpacing",
-            "type": "int24",
-            "internalType": "int24"
-          },
-          {
-            "name": "hooks",
-            "type": "address",
-            "internalType": "contract IHooks"
-          }
-        ]
-      },
-      {
-        "name": "_positionId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "getMaxDeposit",
     "inputs": [
       {
@@ -1034,40 +1012,6 @@
   },
   {
     "type": "function",
-    "name": "getSwapMinAmountOut",
-    "inputs": [
-      {
-        "name": "_tokenIn",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_tokenOut",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_amountIn",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_slippage",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "getTokenizeByUlToken",
     "inputs": [
       {
@@ -1093,25 +1037,6 @@
   {
     "type": "function",
     "name": "getTotalDebtBalance",
-    "inputs": [
-      {
-        "name": "_ulToken",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "getTotalDebtValue",
     "inputs": [
       {
         "name": "_ulToken",
@@ -1243,7 +1168,7 @@
         "internalType": "address"
       },
       {
-        "name": "_aavePoolV3",
+        "name": "_market",
         "type": "address",
         "internalType": "address"
       },
@@ -1268,6 +1193,44 @@
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "isBorrowAllowed",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isCollateralAllowed",
+    "inputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "PoolId"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1341,6 +1304,19 @@
   },
   {
     "type": "function",
+    "name": "lending",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "entryPoint",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "liquidate",
     "inputs": [
       {
@@ -1387,7 +1363,7 @@
   },
   {
     "type": "function",
-    "name": "liquidationProtocolFee",
+    "name": "liquidationProtocolFeeBps",
     "inputs": [
       {
         "name": "",
@@ -1449,6 +1425,19 @@
   },
   {
     "type": "function",
+    "name": "minHealthFactor",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "nextPositionId",
     "inputs": [],
     "outputs": [
@@ -1490,6 +1479,19 @@
         "name": "",
         "type": "bytes4",
         "internalType": "bytes4"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "oracleHook",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -1548,7 +1550,7 @@
         "internalType": "uint40"
       },
       {
-        "name": "guardianNext",
+        "name": "guardianWaitUntil",
         "type": "uint40",
         "internalType": "uint40"
       }
@@ -1570,25 +1572,6 @@
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "poolAllowCollateral",
-    "inputs": [
-      {
-        "name": "",
-        "type": "bytes32",
-        "internalType": "PoolId"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1640,7 +1623,7 @@
   },
   {
     "type": "function",
-    "name": "removeConfigBorrowToken",
+    "name": "removeBorrowToken",
     "inputs": [
       {
         "name": "_ulToken",
@@ -1653,7 +1636,7 @@
   },
   {
     "type": "function",
-    "name": "removeConfigTokenize",
+    "name": "removeTokenize",
     "inputs": [
       {
         "name": "_tokenize",
@@ -1709,7 +1692,7 @@
   },
   {
     "type": "function",
-    "name": "setConfigBorrowToken",
+    "name": "setBorrowToken",
     "inputs": [
       {
         "name": "_ulToken",
@@ -1717,12 +1700,12 @@
         "internalType": "address"
       },
       {
-        "name": "_allowBorrow",
+        "name": "_allowed",
         "type": "bool",
         "internalType": "bool"
       },
       {
-        "name": "_borrowFee",
+        "name": "_debtFeeBps",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1732,7 +1715,7 @@
   },
   {
     "type": "function",
-    "name": "setConfigCollateral",
+    "name": "setCollateralPool",
     "inputs": [
       {
         "name": "_poolKey",
@@ -1767,7 +1750,7 @@
         ]
       },
       {
-        "name": "_allowCollateral",
+        "name": "_allowed",
         "type": "bool",
         "internalType": "bool"
       },
@@ -1785,29 +1768,6 @@
         "name": "_liquidationDiscount",
         "type": "uint256",
         "internalType": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "setConfigTokenize",
-    "inputs": [
-      {
-        "name": "_tokenize",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_ulToken",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_ibToken",
-        "type": "address",
-        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -1872,7 +1832,7 @@
         "internalType": "PoolId"
       },
       {
-        "name": "_fee",
+        "name": "_feeBps",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1893,6 +1853,32 @@
         "name": "_haircut",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setMinHealthFactor",
+    "inputs": [
+      {
+        "name": "_factor",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setOracleHook",
+    "inputs": [
+      {
+        "name": "_hook",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -1941,6 +1927,24 @@
   },
   {
     "type": "function",
+    "name": "setSingleCollateralBorrower",
+    "inputs": [
+      {
+        "name": "_owner",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_allowed",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "settleBadDebt",
     "inputs": [
       {
@@ -1961,6 +1965,25 @@
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "singleCollateralBorrower",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -2043,57 +2066,6 @@
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "ulTokenAllowBorrow",
-    "inputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "ulTokenBorrowFee",
-    "inputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "vault",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "aavePoolV3",
-        "type": "address",
-        "internalType": "contract IPool"
-      }
-    ],
-    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -2220,6 +2192,31 @@
   },
   {
     "type": "event",
+    "name": "AddTokenize",
+    "inputs": [
+      {
+        "name": "tokenize",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "ulToken",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "ibToken",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "Borrow",
     "inputs": [
       {
@@ -2235,7 +2232,7 @@
         "internalType": "address"
       },
       {
-        "name": "borrowAmount",
+        "name": "amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -2291,13 +2288,13 @@
         "internalType": "uint256"
       },
       {
-        "name": "amount0Collect",
+        "name": "amount0",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "amount1Collect",
+        "name": "amount1",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -2357,7 +2354,7 @@
   },
   {
     "type": "event",
-    "name": "DelistCollateral",
+    "name": "DelistCollateralPool",
     "inputs": [
       {
         "name": "poolId",
@@ -2637,7 +2634,7 @@
   },
   {
     "type": "event",
-    "name": "RemoveConfigBorrowToken",
+    "name": "RemoveBorrowToken",
     "inputs": [
       {
         "name": "ulToken",
@@ -2650,7 +2647,7 @@
   },
   {
     "type": "event",
-    "name": "RemoveConfigTokenize",
+    "name": "RemoveTokenize",
     "inputs": [
       {
         "name": "tokenize",
@@ -2659,13 +2656,13 @@
         "internalType": "address"
       },
       {
-        "name": "ibToken",
+        "name": "ulToken",
         "type": "address",
         "indexed": true,
         "internalType": "address"
       },
       {
-        "name": "ulToken",
+        "name": "ibToken",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -2690,13 +2687,13 @@
         "internalType": "address"
       },
       {
-        "name": "repayAmount",
+        "name": "amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "repayFee",
+        "name": "fee",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -2706,7 +2703,7 @@
   },
   {
     "type": "event",
-    "name": "SetConfigBorrowToken",
+    "name": "SetBorrowToken",
     "inputs": [
       {
         "name": "ulToken",
@@ -2715,13 +2712,13 @@
         "internalType": "address"
       },
       {
-        "name": "allowBorrow",
+        "name": "allowed",
         "type": "bool",
         "indexed": false,
         "internalType": "bool"
       },
       {
-        "name": "borrowFee",
+        "name": "debtFeeBps",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -2731,7 +2728,7 @@
   },
   {
     "type": "event",
-    "name": "SetConfigCollateral",
+    "name": "SetCollateralPool",
     "inputs": [
       {
         "name": "poolId",
@@ -2740,7 +2737,7 @@
         "internalType": "PoolId"
       },
       {
-        "name": "allowCollateral",
+        "name": "allowed",
         "type": "bool",
         "indexed": false,
         "internalType": "bool"
@@ -2762,31 +2759,6 @@
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "SetConfigTokenize",
-    "inputs": [
-      {
-        "name": "tokenize",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "ibToken",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "ulToken",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
       }
     ],
     "anonymous": false
@@ -2863,6 +2835,32 @@
   },
   {
     "type": "event",
+    "name": "SetMinHealthFactor",
+    "inputs": [
+      {
+        "name": "factor",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "SetOracleHook",
+    "inputs": [
+      {
+        "name": "hook",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "SetOracleMaxAge",
     "inputs": [
       {
@@ -2901,6 +2899,25 @@
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "SetSingleCollateralBorrower",
+    "inputs": [
+      {
+        "name": "owner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "allowed",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
       }
     ],
     "anonymous": false
@@ -2950,6 +2967,37 @@
   },
   {
     "type": "event",
+    "name": "SettleUnpricedToken",
+    "inputs": [
+      {
+        "name": "positionId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "token",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "handedOver",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "returned",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "WithdrawMargin",
     "inputs": [
       {
@@ -2986,7 +3034,17 @@
   },
   {
     "type": "error",
+    "name": "BorrowNotAllowed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "BorrowTokenMismatch",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "BorrowTokenNotFound",
     "inputs": []
   },
   {
@@ -2996,42 +3054,22 @@
   },
   {
     "type": "error",
-    "name": "CollateralNotAllow",
+    "name": "CollateralNotAllowed",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "ConfigBorrowTokenNotFound",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "ConfigCollateralNotFound",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "ConfigTokenizeAlreadyAdded",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "ConfigTokenizeDecimalsInvalid",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "ConfigTokenizeNotFound",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "ConfigTokenizeTokenSameAddress",
+    "name": "CollateralPoolNotFound",
     "inputs": []
   },
   {
     "type": "error",
     "name": "DeadlinePassed",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsMaxLTV",
     "inputs": []
   },
   {
@@ -3042,6 +3080,11 @@
   {
     "type": "error",
     "name": "InsufficientCollectedFees",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InsufficientLiquidationRepayment",
     "inputs": []
   },
   {
@@ -3061,22 +3104,12 @@
   },
   {
     "type": "error",
-    "name": "InvalidCollateralMaxLTV",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "InvalidCollateralTransfer",
     "inputs": []
   },
   {
     "type": "error",
     "name": "InvalidDecreasePositionLiquidity",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "InvalidLiquidateRepayAmount",
     "inputs": []
   },
   {
@@ -3117,12 +3150,12 @@
   },
   {
     "type": "error",
-    "name": "InvalidSlippage",
+    "name": "InvalidSwapAmount",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "InvalidSwapAmount",
+    "name": "InvalidTokenizeDecimals",
     "inputs": []
   },
   {
@@ -3214,17 +3247,22 @@
   },
   {
     "type": "error",
-    "name": "TokenNotAllow",
+    "name": "TokenNotAllowed",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "UlTokenBorrowNotAllow",
+    "name": "TokenizeAlreadyAdded",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "UnsafeAaveAccount",
+    "name": "TokenizeNotFound",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "UnsafeLendingAccount",
     "inputs": []
   },
   {

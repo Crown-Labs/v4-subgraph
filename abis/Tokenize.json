@@ -1170,12 +1170,17 @@
   },
   {
     "type": "error",
+    "name": "InsufficientBalance",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "InvalidAddress",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "InvalidDepositAmount",
+    "name": "InvalidAmount",
     "inputs": []
   },
   {
@@ -1213,6 +1218,11 @@
   {
     "type": "error",
     "name": "ReentrancyGuardReentrantCall",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "RoundingLossTooHigh",
     "inputs": []
   },
   {

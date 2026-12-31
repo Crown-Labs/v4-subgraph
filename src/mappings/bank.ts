@@ -3,7 +3,7 @@ import { Address, BigInt, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 import {
   Borrow,
   CollectPositionFees,
-  DelistCollateral,
+  DelistCollateralPool,
   DepositMargin,
   EnableCollateral,
   IncreasePositionLiquidity,
@@ -11,8 +11,8 @@ import {
   Liquidate as LiquidateEvent,
   LiquidatePosition as LiquidatePositionEvent,
   Repay,
-  SetConfigBorrowToken as SetConfigBorrowTokenEvent,
-  SetConfigCollateral as SetConfigCollateralCallEvent,
+  SetBorrowToken as SetBorrowTokenEvent,
+  SetCollateralPool as SetCollateralPoolEvent,
   SettleBadDebt,
 } from '../types/KittycornBank/KittycornBank'
 import {
@@ -41,7 +41,7 @@ import {
 } from '../utils/strategy'
 import { fetchTokenDecimals, fetchTokenName, fetchTokenSymbol, fetchTokenTotalSupply } from '../utils/token'
 
-export function handleConfigBorrowToken(event: SetConfigBorrowTokenEvent): void {
+export function handleConfigBorrowToken(event: SetBorrowTokenEvent): void {
   handleConfigBorrowTokenHelper(event)
 }
 
@@ -53,7 +53,7 @@ export function handleLiquidate(event: LiquidateEvent): void {
   handleLiquidatePositionHelper(LiquidationFields.fromLiquidate(event))
 }
 
-export function handleSetConfigCollateral(event: SetConfigCollateralCallEvent): void {
+export function handleSetConfigCollateral(event: SetCollateralPoolEvent): void {
   handleSetConfigCollateralHelper(event)
 }
 
@@ -123,17 +123,11 @@ export function handleCollectPositionFees(event: CollectPositionFees): void {
 export function handleCollectPositionFeesHelper(event: CollectPositionFees, subgraphConfig: SubgraphConfig): void {
   const liquidityPosition = LiquidityPosition.load(event.params.tokenId.toString())
   if (liquidityPosition !== null) {
-    liquidityPosition.collectedFees0 = liquidityPosition.collectedFees0.plus(event.params.amount0Collect)
-    liquidityPosition.collectedFees1 = liquidityPosition.collectedFees1.plus(event.params.amount1Collect)
+    liquidityPosition.collectedFees0 = liquidityPosition.collectedFees0.plus(event.params.amount0)
+    liquidityPosition.collectedFees1 = liquidityPosition.collectedFees1.plus(event.params.amount1)
     liquidityPosition.save()
   }
-  recordStrategyFeeCollect(
-    event.params.positionId,
-    event,
-    event.params.amount0Collect,
-    event.params.amount1Collect,
-    subgraphConfig,
-  )
+  recordStrategyFeeCollect(event.params.positionId, event, event.params.amount0, event.params.amount1, subgraphConfig)
 }
 
 // Liquidity added to or removed from a position the Bank holds changes its getPositionValue at once, not at the next
@@ -147,7 +141,7 @@ export function handlePositionLiquidityChange(
 
 // The pool keeps its terms and stays configured: totalCollateralETH sums every registered pool that has a
 // PoolAllowCollateral (see sumKittycornTotals), so only the flag changes.
-export function handleDelistCollateral(event: DelistCollateral): void {
+export function handleDelistCollateral(event: DelistCollateralPool): void {
   const poolId = event.params.poolId.toHexString()
   const poolCollateral = PoolAllowCollateral.load(poolId)
   if (poolCollateral === null) {
@@ -169,10 +163,7 @@ export function handleRepayHelper(event: Repay, subgraphConfig: SubgraphConfig):
   const token = Token.load(assetId)
   if (token !== null && bundle !== null) {
     const kittycornDayData = updateKittycornDayData(event.block, kittycornPositionManagerAddress)
-    const amountETH = event.params.repayFee
-      .toBigDecimal()
-      .div(exponentToBigDecimal(token.decimals))
-      .times(token.derivedETH)
+    const amountETH = event.params.fee.toBigDecimal().div(exponentToBigDecimal(token.decimals)).times(token.derivedETH)
     const amountUSD = amountETH.times(bundle.ethPriceUSD)
     kittycornDayData.borrowFeesUSD = kittycornDayData.borrowFeesUSD.plus(amountUSD)
     kittycornDayData.save()
@@ -183,7 +174,7 @@ export function handleRepayHelper(event: Repay, subgraphConfig: SubgraphConfig):
       event.address,
       event.params.ulToken,
       event.params.positionId,
-      event.params.repayAmount.neg(),
+      event.params.amount.neg(),
       false,
       subgraphConfig,
     ),
@@ -194,7 +185,7 @@ export function handleRepayHelper(event: Repay, subgraphConfig: SubgraphConfig):
     'REPAY',
     event,
     event.params.ulToken,
-    event.params.repayAmount,
+    event.params.amount,
   )
   if (activity !== null) activity.save()
 }
@@ -226,7 +217,7 @@ export function handleBorrowHelper(event: Borrow, subgraphConfig: SubgraphConfig
       event.address,
       event.params.ulToken,
       event.params.positionId,
-      event.params.borrowAmount,
+      event.params.amount,
       true,
       subgraphConfig,
     ),
@@ -237,7 +228,7 @@ export function handleBorrowHelper(event: Borrow, subgraphConfig: SubgraphConfig
     'BORROW',
     event,
     event.params.ulToken,
-    event.params.borrowAmount,
+    event.params.amount,
   )
   if (activity !== null) activity.save()
 }
@@ -255,8 +246,8 @@ class BankDebtUpdate {
   ) {}
 }
 
-// Summing events drifts: Repay.repayAmount includes the interest accrued since the borrow, which
-// Borrow.borrowAmount never carried, so repays subtract more than borrows added. The Bank holds the real debt.
+// Summing events drifts: Repay.amount includes the interest accrued since the borrow, which Borrow.amount never
+// carried, so repays subtract more than borrows added. The Bank holds the real debt.
 function syncBankDebt(update: BankDebtUpdate): void {
   const assetId = update.ulToken.toHexString()
 
@@ -357,7 +348,7 @@ export function handleCollateralEnableDisable(
 }
 
 export function handleSetConfigCollateralHelper(
-  event: SetConfigCollateralCallEvent,
+  event: SetCollateralPoolEvent,
   subgraphConfig: SubgraphConfig = getSubgraphConfig(),
 ): void {
   const kittycornPositionManagerAddress = subgraphConfig.kittycornPositionManagerAddress
@@ -372,7 +363,7 @@ export function handleSetConfigCollateralHelper(
   if (pool !== null) {
     poolCollateral.pool = pool.id
   }
-  poolCollateral.allowCollateral = event.params.allowCollateral
+  poolCollateral.allowCollateral = event.params.allowed
   poolCollateral.maxLTV = event.params.maxLTV
   poolCollateral.liquidationThreshold = event.params.liquidationThreshold
   poolCollateral.liquidationFee = event.params.liquidationDiscount
@@ -388,12 +379,12 @@ export function handleSetConfigCollateralHelper(
 }
 
 export function handleConfigBorrowTokenHelper(
-  event: SetConfigBorrowTokenEvent,
+  event: SetBorrowTokenEvent,
   subgraphConfig: SubgraphConfig = getSubgraphConfig(),
 ): void {
   const assetId = event.params.ulToken.toHexString()
-  const allowBorrow = event.params.allowBorrow
-  const borrowFee = event.params.borrowFee
+  const allowBorrow = event.params.allowed
+  const borrowFee = event.params.debtFeeBps
 
   const tokenOverrides = subgraphConfig.tokenOverrides
   const nativeTokenDetails = subgraphConfig.nativeTokenDetails
@@ -416,7 +407,7 @@ export function handleConfigBorrowTokenHelper(
     }
 
     token.decimals = decimals
-    // handleRepay prices repayFee with derivedETH, and a WETH borrow token may have no indexed pool to set it
+    // handleRepay prices Repay.fee with derivedETH, and a WETH borrow token may have no indexed pool to set it
     token.derivedETH = assetId == subgraphConfig.wrappedNativeAddress ? ONE_BD : ZERO_BD
     token.volume = ZERO_BD
     token.volumeUSD = ZERO_BD

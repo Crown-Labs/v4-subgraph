@@ -19,7 +19,7 @@ import {
   handleRepayHelper,
 } from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
-import { Borrow, EnableCollateral, Repay, SetConfigBorrowToken } from '../../src/types/KittycornBank/KittycornBank'
+import { Borrow, EnableCollateral, Repay, SetBorrowToken } from '../../src/types/KittycornBank/KittycornBank'
 import { ModifyLiquidity } from '../../src/types/PoolManager/PoolManager'
 import { BankPosition, BorrowAsset, Bundle, LiquidityPosition, Pool, Position, Token } from '../../src/types/schema'
 import { SubgraphConfig } from '../../src/utils/chains'
@@ -139,7 +139,7 @@ function setupPosition(tokenId: string): void {
   position.save()
 }
 
-function createBorrowEvent(positionId: BigInt, ulToken: Address, borrowAmount: BigInt): Borrow {
+function createBorrowEvent(positionId: BigInt, ulToken: Address, amount: BigInt): Borrow {
   return new Borrow(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
@@ -150,7 +150,7 @@ function createBorrowEvent(positionId: BigInt, ulToken: Address, borrowAmount: B
     [
       new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(positionId)),
       new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(ulToken)),
-      new ethereum.EventParam('borrowAmount', ethereum.Value.fromUnsignedBigInt(borrowAmount)),
+      new ethereum.EventParam('amount', ethereum.Value.fromUnsignedBigInt(amount)),
     ],
     MOCK_EVENT.receipt,
   )
@@ -173,7 +173,7 @@ function usdtRepay(amount: string): Repay {
   )
 }
 
-function createRepayEvent(positionId: BigInt, ulToken: Address, repayAmount: BigInt, repayFee: BigInt): Repay {
+function createRepayEvent(positionId: BigInt, ulToken: Address, amount: BigInt, fee: BigInt): Repay {
   return new Repay(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
@@ -184,8 +184,8 @@ function createRepayEvent(positionId: BigInt, ulToken: Address, repayAmount: Big
     [
       new ethereum.EventParam('positionId', ethereum.Value.fromUnsignedBigInt(positionId)),
       new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(ulToken)),
-      new ethereum.EventParam('repayAmount', ethereum.Value.fromUnsignedBigInt(repayAmount)),
-      new ethereum.EventParam('repayFee', ethereum.Value.fromUnsignedBigInt(repayFee)),
+      new ethereum.EventParam('amount', ethereum.Value.fromUnsignedBigInt(amount)),
+      new ethereum.EventParam('fee', ethereum.Value.fromUnsignedBigInt(fee)),
     ],
     MOCK_EVENT.receipt,
   )
@@ -548,7 +548,7 @@ describe('handleRepay', () => {
   test('success - handleRepay clamps to zero when repayAmount exceeds borrowAmount (real arbiscan data)', () => {
     setupLiquidityPosition(TOKEN_ID)
 
-    // Real Borrow event data: positionId=9, tokenId=75, ulToken=USDT, borrowAmount=1000000
+    // Real Borrow event data: positionId=9, tokenId=75, ulToken=USDT, amount=1000000
     const borrowAmount = BigInt.fromString('1000000')
     const borrowEvent = createBorrowEvent(
       BigInt.fromString(BANK_POSITION_ID),
@@ -564,7 +564,7 @@ describe('handleRepay', () => {
       ['borrowAmount', '1000000'],
     ])
 
-    // Real Repay event data: positionId=9, tokenId=75, ulToken=USDT, repayAmount=1000012, repayFee=4
+    // Real Repay event data: positionId=9, tokenId=75, ulToken=USDT, amount=1000012, fee=4
     // repayAmount (1000012) > borrowAmount (1000000) due to accrued interest
     const repayAmount = BigInt.fromString('1000012')
     const repayFee = BigInt.fromString('4')
@@ -605,7 +605,7 @@ describe('handleRepay', () => {
     mockTotalDebt(USDT_ADDRESS, BigInt.fromString('1000'))
     handleBorrow(usdtBorrow('1000'))
 
-    // repayAmount carries 50 of accrued interest, so event arithmetic would give -50, clamped to 0
+    // Repay.amount carries 50 of accrued interest, so event arithmetic would give -50, clamped to 0
     mockTotalDebt(USDT_ADDRESS, BigInt.fromString('30'))
     handleRepay(usdtRepay('1050'))
 
@@ -708,7 +708,7 @@ describe('handleRepay', () => {
   })
 })
 
-// A borrow token is often first seen on SetConfigBorrowToken, before any pool of it is indexed
+// A borrow token is often first seen on SetBorrowToken, before any pool of it is indexed
 const NEW_BORROW_TOKEN = '0x00000000000000000000000000000000000000b7'
 
 function mockErc20(address: string, symbol: string, decimals: i32): void {
@@ -725,7 +725,7 @@ function mockErc20(address: string, symbol: string, decimals: i32): void {
 
 function configBorrowToken(ulToken: string, config: SubgraphConfig): void {
   handleConfigBorrowTokenHelper(
-    new SetConfigBorrowToken(
+    new SetBorrowToken(
       MOCK_EVENT.address,
       MOCK_EVENT.logIndex,
       MOCK_EVENT.transactionLogIndex,
@@ -734,8 +734,8 @@ function configBorrowToken(ulToken: string, config: SubgraphConfig): void {
       MOCK_EVENT.transaction,
       [
         new ethereum.EventParam('ulToken', ethereum.Value.fromAddress(Address.fromString(ulToken))),
-        new ethereum.EventParam('allowBorrow', ethereum.Value.fromBoolean(true)),
-        new ethereum.EventParam('borrowFee', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(10))),
+        new ethereum.EventParam('allowed', ethereum.Value.fromBoolean(true)),
+        new ethereum.EventParam('debtFeeBps', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(10))),
       ],
       MOCK_EVENT.receipt,
     ),

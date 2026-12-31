@@ -5,7 +5,7 @@ import { handleSetConfigCollateralHelper } from '../../src/mappings/bank'
 import { handleModifyLiquidityHelper } from '../../src/mappings/modifyLiquidity'
 import { handleInitializeHelper } from '../../src/mappings/poolManager'
 import { handleSwapHelper } from '../../src/mappings/swap'
-import { SetConfigCollateral } from '../../src/types/KittycornBank/KittycornBank'
+import { SetCollateralPool } from '../../src/types/KittycornBank/KittycornBank'
 import { Initialize, ModifyLiquidity, Swap } from '../../src/types/PoolManager/PoolManager'
 import { getSubgraphConfig, SubgraphConfig } from '../../src/utils/chains'
 import { ADDRESS_ZERO } from '../../src/utils/constants'
@@ -256,8 +256,8 @@ export function swap(
   handleSwapHelper(event, config)
 }
 
-export function setConfigCollateral(poolId: string): void {
-  const event = new SetConfigCollateral(
+export function setCollateralPool(poolId: string): void {
+  const event = new SetCollateralPool(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
     MOCK_EVENT.transactionLogIndex,
@@ -266,7 +266,7 @@ export function setConfigCollateral(poolId: string): void {
     MOCK_EVENT.transaction,
     [
       new ethereum.EventParam('poolId', ethereum.Value.fromFixedBytes(Bytes.fromHexString(poolId) as Bytes)),
-      new ethereum.EventParam('allowCollateral', ethereum.Value.fromBoolean(true)),
+      new ethereum.EventParam('allowed', ethereum.Value.fromBoolean(true)),
       new ethereum.EventParam('maxLTV', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(7000))),
       new ethereum.EventParam('liquidationThreshold', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(8000))),
       new ethereum.EventParam('liquidationDiscount', ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(1500))),

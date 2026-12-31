@@ -6,7 +6,11 @@
 // Writes src/utils/baseDeployment.ts (the addresses the mappings read) and subgraph.base.yaml (subgraph.yaml with
 // network base, this deployment's addresses and start block, and the two snapshot intervals). The intervals count
 // blocks, so they depend on how fast the chain makes blocks: the defaults suit a fork with a block about every 12
-// seconds (12 minutes and 1 hour).
+// seconds (12 minutes and 1 hour). Base itself makes a block every 2 seconds, like Base Sepolia: pass 3600 and
+// 18000 there, the intervals of subgraph.yaml.
+//
+// A deployment without a trend oracle (one without strategy vaults, for example) carries no "trend" address in
+// its manifest, and the KittycornTrend data source is left out of subgraph.base.yaml.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const [manifestPath, dailyBlocks = '60', hourlyBlocks = '300'] = process.argv.slice(2)
@@ -77,11 +81,22 @@ const sources = {
   PoolManager: POOL_MANAGER,
   PositionManager: lower(manifest.positionManager),
   KittycornBank: lower(manifest.bank),
-  KittycornTrend: lower(manifest.trend),
 }
-let name = ''
-const lines = readFileSync('subgraph.yaml', 'utf8')
+if (manifest.trend) sources.KittycornTrend = lower(manifest.trend)
+
+// A data source runs from its "- kind:" line to the next one, or to the next top-level key.
+let skipping = false
+const template = readFileSync('subgraph.yaml', 'utf8')
   .split('\n')
+  .filter((line, i, all) => {
+    const startsSource = /^  - kind: /.test(line)
+    if (startsSource || /^\S/.test(line)) {
+      skipping = startsSource && !sources.KittycornTrend && /^    name: KittycornTrend\s*$/.test(all[i + 1] ?? '')
+    }
+    return !skipping
+  })
+let name = ''
+const lines = template
   .map((line) => {
     const named = line.match(/^    name: (\w+)/)
     if (named) name = named[1]
@@ -100,6 +115,7 @@ for (const [source, address] of Object.entries(sources)) {
 }
 writeFileSync('subgraph.base.yaml', output)
 console.log(
-  `Base deployment: Bank ${sources.KittycornBank}, ${vaults.length} vaults, from block ${manifest.sourceBlock}; ` +
-    `snapshots every ${dailyBlocks} and ${hourlyBlocks} blocks`,
+  `Base deployment: Bank ${sources.KittycornBank}, ${vaults.length} vaults, ` +
+    `${sources.KittycornTrend ? 'trend oracle ' + sources.KittycornTrend : 'no trend oracle'}, ` +
+    `from block ${manifest.sourceBlock}; snapshots every ${dailyBlocks} and ${hourlyBlocks} blocks`,
 )

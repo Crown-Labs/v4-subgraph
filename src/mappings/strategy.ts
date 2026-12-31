@@ -6,22 +6,23 @@ import {
   KittycornVault as KittycornVaultTemplate,
 } from '../types/templates'
 import {
-  CashReturned,
-  CashSwapped,
-  ExecutionLossCharged,
-  ExecutionLossReset,
-  LiquidityChanged,
-  Rebalanced,
+  AddLiquidity,
+  ChargeExecutionLoss,
+  Rebalance,
+  RemoveLiquidity,
+  ResetExecutionLoss,
+  ReturnCash,
+  SwapCash,
 } from '../types/templates/KittycornStrategy/KittycornStrategy'
 import {
+  AccrueFees,
+  CancelRedeem,
   Deposit,
-  FeeAccrued,
-  Paused,
-  PerformanceFeeRealized,
-  RedeemCanceled,
-  RedeemFunded,
+  FundRedeem,
+  FundStrategy,
+  RealizePerformanceFee,
   RedeemRequest,
-  StrategyFunded,
+  SetPaused,
   Transfer as ShareTransfer,
   Withdraw,
 } from '../types/templates/KittycornVault/KittycornVault'
@@ -126,40 +127,38 @@ export function handleStrategyVaultTransferHelper(event: ShareTransfer, subgraph
 
 // ───── vault events ─────
 
-// FeeAccrued is emitted before the supply change of its own transaction: before the mint of a deposit, before the
+// AccrueFees is emitted before the supply change of its own transaction: before the mint of a deposit, before the
 // burn of a funded redemption. Its totalAssets and totalSupply are the vault right after the fee shares were minted,
-// which is one exact share-price point unless the vault is empty. The Deposit or RedeemFunded that follows moves the
+// which is one exact share-price point unless the vault is empty. The Deposit or FundRedeem that follows moves the
 // totals on.
-export function handleStrategyVaultFeeAccrued(event: FeeAccrued): void {
-  handleStrategyVaultFeeAccruedHelper(event, getSubgraphConfig())
+export function handleStrategyVaultAccrueFees(event: AccrueFees): void {
+  handleStrategyVaultAccrueFeesHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyVaultFeeAccruedHelper(event: FeeAccrued, subgraphConfig: SubgraphConfig): void {
+export function handleStrategyVaultAccrueFeesHelper(event: AccrueFees, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfEvent(event, subgraphConfig)
   if (vault === null) return
   vault.totalAssets = event.params.totalAssets
   vault.totalSupply = event.params.totalSupply
   vault.sharePrice = strategySharePrice(vault)
-  vault.highWaterMark = event.params.highWaterMark
   vault.cumulativeManagementFeeShare = vault.cumulativeManagementFeeShare.plus(event.params.managementShare)
-  vault.cumulativePerformanceFeeShare = vault.cumulativePerformanceFeeShare.plus(event.params.performanceShare)
   vault.save()
   refreshStrategyVaultHourData(vault, event.block, subgraphConfig)
 }
 
-// RedeemFunded reports the net amount. The fee leaves share backing in the same transaction.
-export function handleStrategyVaultPerformanceFeeRealized(event: PerformanceFeeRealized): void {
-  handleStrategyVaultPerformanceFeeRealizedHelper(event, getSubgraphConfig())
+// FundRedeem reports the net amount. The fee leaves share backing in the same transaction.
+export function handleStrategyVaultRealizePerformanceFee(event: RealizePerformanceFee): void {
+  handleStrategyVaultRealizePerformanceFeeHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyVaultPerformanceFeeRealizedHelper(
-  event: PerformanceFeeRealized,
+export function handleStrategyVaultRealizePerformanceFeeHelper(
+  event: RealizePerformanceFee,
   config: SubgraphConfig,
 ): void {
   const vault = vaultOfEvent(event, config)
   if (vault === null) return
-  vault.cumulativePerformanceFeeAssets = vault.cumulativePerformanceFeeAssets.plus(event.params.assets)
-  vault.totalAssets = subtractToZero(vault.totalAssets, event.params.assets)
+  vault.cumulativePerformanceFeeAssets = vault.cumulativePerformanceFeeAssets.plus(event.params.amount)
+  vault.totalAssets = subtractToZero(vault.totalAssets, event.params.amount)
   vault.sharePrice = strategySharePrice(vault)
   vault.save()
 }
@@ -218,11 +217,11 @@ export function handleStrategyVaultRedeemRequestHelper(event: RedeemRequest, sub
   vault.save()
 }
 
-export function handleStrategyVaultRedeemCanceled(event: RedeemCanceled): void {
-  handleStrategyVaultRedeemCanceledHelper(event, getSubgraphConfig())
+export function handleStrategyVaultCancelRedeem(event: CancelRedeem): void {
+  handleStrategyVaultCancelRedeemHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyVaultRedeemCanceledHelper(event: RedeemCanceled, subgraphConfig: SubgraphConfig): void {
+export function handleStrategyVaultCancelRedeemHelper(event: CancelRedeem, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfEvent(event, subgraphConfig)
   if (vault === null) return
   leavePending(vault, event.params.controller, event.params.share, false, ZERO_BI)
@@ -234,24 +233,24 @@ export function handleStrategyVaultRedeemCanceledHelper(event: RedeemCanceled, s
   vault.save()
 }
 
-export function handleStrategyVaultRedeemFunded(event: RedeemFunded): void {
-  handleStrategyVaultRedeemFundedHelper(event, getSubgraphConfig())
+export function handleStrategyVaultFundRedeem(event: FundRedeem): void {
+  handleStrategyVaultFundRedeemHelper(event, getSubgraphConfig())
 }
 
 // The funded shares were burned from the escrow by the Transfer just before this event; their fixed cash leaves the
 // vault's value and waits in reservedAsset for the controller's claim.
-export function handleStrategyVaultRedeemFundedHelper(event: RedeemFunded, subgraphConfig: SubgraphConfig): void {
+export function handleStrategyVaultFundRedeemHelper(event: FundRedeem, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfEvent(event, subgraphConfig)
   if (vault === null) return
-  vault.totalAssets = subtractToZero(vault.totalAssets, event.params.asset)
+  vault.totalAssets = subtractToZero(vault.totalAssets, event.params.amount)
   vault.sharePrice = strategySharePrice(vault)
-  vault.reservedAsset = vault.reservedAsset.plus(event.params.asset)
-  leavePending(vault, event.params.controller, event.params.share, true, event.params.asset)
+  vault.reservedAsset = vault.reservedAsset.plus(event.params.amount)
+  leavePending(vault, event.params.controller, event.params.share, true, event.params.amount)
 
   const activity = newStrategyActivity(vault, 'REDEEM_FUND', event)
   activity.account = event.params.controller
   activity.token = vault.asset
-  activity.amount = event.params.asset
+  activity.amount = event.params.amount
   activity.shares = event.params.share
   activity.save()
   vault.save()
@@ -314,11 +313,11 @@ export function handleStrategyVaultWithdrawHelper(event: Withdraw, subgraphConfi
   vault.save()
 }
 
-export function handleStrategyVaultStrategyFunded(event: StrategyFunded): void {
-  handleStrategyVaultStrategyFundedHelper(event, getSubgraphConfig())
+export function handleStrategyVaultFundStrategy(event: FundStrategy): void {
+  handleStrategyVaultFundStrategyHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyVaultStrategyFundedHelper(event: StrategyFunded, subgraphConfig: SubgraphConfig): void {
+export function handleStrategyVaultFundStrategyHelper(event: FundStrategy, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfEvent(event, subgraphConfig)
   if (vault === null) return
   const activity = newStrategyActivity(vault, 'STRATEGY_FUND', event)
@@ -328,11 +327,11 @@ export function handleStrategyVaultStrategyFundedHelper(event: StrategyFunded, s
   vault.save()
 }
 
-export function handleStrategyVaultPaused(event: Paused): void {
-  handleStrategyVaultPausedHelper(event, getSubgraphConfig())
+export function handleStrategyVaultSetPaused(event: SetPaused): void {
+  handleStrategyVaultSetPausedHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyVaultPausedHelper(event: Paused, subgraphConfig: SubgraphConfig): void {
+export function handleStrategyVaultSetPausedHelper(event: SetPaused, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfEvent(event, subgraphConfig)
   if (vault === null) return
   vault.paused = event.params.paused
@@ -342,43 +341,56 @@ export function handleStrategyVaultPausedHelper(event: Paused, subgraphConfig: S
 
 // ───── strategy account events ─────
 
-export function handleStrategyLiquidityChanged(event: LiquidityChanged): void {
-  handleStrategyLiquidityChangedHelper(event, getSubgraphConfig())
+export function handleStrategyAddLiquidity(event: AddLiquidity): void {
+  handleStrategyAddLiquidityHelper(event, getSubgraphConfig())
 }
 
-// An increase names the strategy's Bank position: the first one after the strategy opened it links the positionId to
-// the vault, so the Bank's own events (which carry only the positionId) reach it. A removal names the position it
-// came from, which the Bank's DisableCollateral has already cleared when the removal was full.
-export function handleStrategyLiquidityChangedHelper(event: LiquidityChanged, subgraphConfig: SubgraphConfig): void {
+// AddLiquidity names the strategy's Bank position: the first one after the strategy opened it links the positionId
+// to the vault, so the Bank's own events (which carry only the positionId) reach it.
+export function handleStrategyAddLiquidityHelper(event: AddLiquidity, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfStrategyEvent(event, subgraphConfig)
   if (vault === null) return
-  if (event.params.increase) {
-    vault.positionId = event.params.positionId
-    vault.tokenId = event.params.tokenId
-    const id = event.params.positionId.toString()
-    if (StrategyBankPosition.load(id) === null) {
-      const position = new StrategyBankPosition(id)
-      position.vault = vault.id
-      position.strategy = event.address.toHexString()
-      position.save()
-    }
+  vault.positionId = event.params.positionId
+  vault.tokenId = event.params.tokenId
+  const id = event.params.positionId.toString()
+  if (StrategyBankPosition.load(id) === null) {
+    const position = new StrategyBankPosition(id)
+    position.vault = vault.id
+    position.strategy = event.address.toHexString()
+    position.save()
   }
-  const activity = newStrategyActivity(vault, event.params.increase ? 'LIQUIDITY_ADD' : 'LIQUIDITY_REMOVE', event)
+  const activity = newStrategyActivity(vault, 'LIQUIDITY_ADD', event)
   activity.liquidity = event.params.liquidity
   activity.save()
   vault.save()
 }
 
-export function handleStrategyRebalanced(event: Rebalanced): void {
-  handleStrategyRebalancedHelper(event, getSubgraphConfig())
+export function handleStrategyRemoveLiquidity(event: RemoveLiquidity): void {
+  handleStrategyRemoveLiquidityHelper(event, getSubgraphConfig())
 }
 
-// Rebalanced.amount is in the borrowed token when margin was added and in the margin token when it was reduced; the
-// BORROW or MARGIN_WITHDRAW row of the same transaction names that token.
-export function handleStrategyRebalancedHelper(event: Rebalanced, subgraphConfig: SubgraphConfig): void {
+// RemoveLiquidity names the position the liquidity came from, which the Bank's DisableCollateral has already cleared
+// when the removal was full: the vault's position is left as it is.
+export function handleStrategyRemoveLiquidityHelper(event: RemoveLiquidity, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfStrategyEvent(event, subgraphConfig)
   if (vault === null) return
-  const activity = newStrategyActivity(vault, event.params.increase ? 'REBALANCE_INCREASE' : 'REBALANCE_REDUCE', event)
+  const activity = newStrategyActivity(vault, 'LIQUIDITY_REMOVE', event)
+  activity.liquidity = event.params.liquidity
+  activity.save()
+  vault.save()
+}
+
+export function handleStrategyRebalance(event: Rebalance): void {
+  handleStrategyRebalanceHelper(event, getSubgraphConfig())
+}
+
+// Rebalance.amount is in the borrowed token when margin was added and in the margin token when it was reduced; the
+// BORROW or MARGIN_WITHDRAW row of the same transaction names that token.
+export function handleStrategyRebalanceHelper(event: Rebalance, subgraphConfig: SubgraphConfig): void {
+  const vault = vaultOfStrategyEvent(event, subgraphConfig)
+  if (vault === null) return
+  const type = event.params.isIncrease ? 'REBALANCE_INCREASE' : 'REBALANCE_REDUCE'
+  const activity = newStrategyActivity(vault, type, event)
   activity.amount = event.params.amount
   activity.exposureBefore = event.params.previousExposure
   activity.exposureAfter = strategyExposure(vault)
@@ -386,11 +398,11 @@ export function handleStrategyRebalancedHelper(event: Rebalanced, subgraphConfig
   vault.save()
 }
 
-export function handleStrategyCashReturned(event: CashReturned): void {
-  handleStrategyCashReturnedHelper(event, getSubgraphConfig())
+export function handleStrategyReturnCash(event: ReturnCash): void {
+  handleStrategyReturnCashHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyCashReturnedHelper(event: CashReturned, subgraphConfig: SubgraphConfig): void {
+export function handleStrategyReturnCashHelper(event: ReturnCash, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfStrategyEvent(event, subgraphConfig)
   if (vault === null) return
   const activity = newStrategyActivity(vault, 'CASH_RETURN', event)
@@ -400,11 +412,11 @@ export function handleStrategyCashReturnedHelper(event: CashReturned, subgraphCo
   vault.save()
 }
 
-export function handleStrategyCashSwapped(event: CashSwapped): void {
-  handleStrategyCashSwappedHelper(event, getSubgraphConfig())
+export function handleStrategySwapCash(event: SwapCash): void {
+  handleStrategySwapCashHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyCashSwappedHelper(event: CashSwapped, subgraphConfig: SubgraphConfig): void {
+export function handleStrategySwapCashHelper(event: SwapCash, subgraphConfig: SubgraphConfig): void {
   const vault = vaultOfStrategyEvent(event, subgraphConfig)
   if (vault === null) return
   const activity = newStrategyActivity(vault, 'CASH_SWAP', event)
@@ -416,12 +428,12 @@ export function handleStrategyCashSwappedHelper(event: CashSwapped, subgraphConf
   vault.save()
 }
 
-export function handleStrategyExecutionLossCharged(event: ExecutionLossCharged): void {
-  handleStrategyExecutionLossChargedHelper(event, getSubgraphConfig())
+export function handleStrategyChargeExecutionLoss(event: ChargeExecutionLoss): void {
+  handleStrategyChargeExecutionLossHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyExecutionLossChargedHelper(
-  event: ExecutionLossCharged,
+export function handleStrategyChargeExecutionLossHelper(
+  event: ChargeExecutionLoss,
   subgraphConfig: SubgraphConfig,
 ): void {
   const vault = vaultOfStrategyEvent(event, subgraphConfig)
@@ -435,12 +447,12 @@ export function handleStrategyExecutionLossChargedHelper(
   vault.save()
 }
 
-export function handleStrategyExecutionLossReset(event: ExecutionLossReset): void {
-  handleStrategyExecutionLossResetHelper(event, getSubgraphConfig())
+export function handleStrategyResetExecutionLoss(event: ResetExecutionLoss): void {
+  handleStrategyResetExecutionLossHelper(event, getSubgraphConfig())
 }
 
-export function handleStrategyExecutionLossResetHelper(
-  event: ExecutionLossReset,
+export function handleStrategyResetExecutionLossHelper(
+  event: ResetExecutionLoss,
   subgraphConfig: SubgraphConfig,
 ): void {
   const vault = vaultOfStrategyEvent(event, subgraphConfig)

@@ -122,7 +122,7 @@ dataSources:
             kind: polling
             every: 18000
       eventHandlers:
-        - event: SetConfigBorrowToken(indexed address,bool,uint256)
+        - event: SetBorrowToken(indexed address,bool,uint256)
           handler: handleConfigBorrowToken
         - event: LiquidatePosition(indexed uint256,indexed uint256,indexed
             address,address,uint256,uint256,uint256,uint256,uint256)
@@ -130,13 +130,13 @@ dataSources:
         - event: Liquidate(indexed uint256,indexed uint256,indexed
             address,address,uint256,uint256,uint256,uint256,uint256)
           handler: handleLiquidate
-        - event: SetConfigCollateral(indexed bytes32,bool,uint256,uint256,uint256)
+        - event: SetCollateralPool(indexed bytes32,bool,uint256,uint256,uint256)
           handler: handleSetConfigCollateral
         - event: EnableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleEnableCollateral
         - event: DisableCollateral(indexed uint256,indexed uint256,indexed address)
           handler: handleDisableCollateral
-        - event: DelistCollateral(indexed bytes32)
+        - event: DelistCollateralPool(indexed bytes32)
           handler: handleDelistCollateral
         - event: Repay(indexed uint256,indexed address,uint256,uint256)
           handler: handleRepay
@@ -174,10 +174,12 @@ dataSources:
         - name: KittycornTrend
           file: ./abis/KittycornTrend.json
       eventHandlers:
-        - event: TrendSeeded(indexed address,uint256,uint256,uint256)
-          handler: handleTrendSeeded
-        - event: TrendUpdated(indexed address,uint256,uint256,uint256,uint256)
-          handler: handleTrendUpdated
+        - event: Seed(indexed address,uint256,uint256,uint256)
+          handler: handleTrendSeed
+        - event: Update(indexed address,uint256,uint256,uint256,uint256)
+          handler: handleTrendUpdate
+        - event: Fill(indexed address,uint256,uint256,uint256)
+          handler: handleTrendFill
 templates:
   - kind: ethereum/contract
     name: KittycornVault
@@ -213,18 +215,18 @@ templates:
         - event: RedeemRequest(indexed address,indexed address,indexed
             uint256,address,uint256)
           handler: handleStrategyVaultRedeemRequest
-        - event: RedeemCanceled(indexed address,indexed address,uint256)
-          handler: handleStrategyVaultRedeemCanceled
-        - event: RedeemFunded(indexed address,uint256,uint256)
-          handler: handleStrategyVaultRedeemFunded
-        - event: StrategyFunded(uint256)
-          handler: handleStrategyVaultStrategyFunded
-        - event: FeeAccrued(uint256,uint256,uint256,uint256,uint256)
-          handler: handleStrategyVaultFeeAccrued
-        - event: PerformanceFeeRealized(indexed address,indexed address,uint256)
-          handler: handleStrategyVaultPerformanceFeeRealized
-        - event: Paused(bool)
-          handler: handleStrategyVaultPaused
+        - event: CancelRedeem(indexed address,indexed address,uint256)
+          handler: handleStrategyVaultCancelRedeem
+        - event: FundRedeem(indexed address,uint256,uint256)
+          handler: handleStrategyVaultFundRedeem
+        - event: FundStrategy(uint256)
+          handler: handleStrategyVaultFundStrategy
+        - event: AccrueFees(uint256,uint256,uint256)
+          handler: handleStrategyVaultAccrueFees
+        - event: RealizePerformanceFee(indexed address,indexed address,uint256)
+          handler: handleStrategyVaultRealizePerformanceFee
+        - event: SetPaused(bool)
+          handler: handleStrategyVaultSetPaused
   - kind: ethereum/contract
     name: KittycornStrategy
     network: base-sepolia
@@ -248,15 +250,17 @@ templates:
         - name: ERC20
           file: ./abis/ERC20.json
       eventHandlers:
-        - event: LiquidityChanged(indexed uint256,indexed uint256,bool,uint256)
-          handler: handleStrategyLiquidityChanged
-        - event: Rebalanced(bool,uint256,int256)
-          handler: handleStrategyRebalanced
-        - event: CashReturned(uint256)
-          handler: handleStrategyCashReturned
-        - event: CashSwapped(indexed address,indexed address,uint256,uint256)
-          handler: handleStrategyCashSwapped
-        - event: ExecutionLossCharged(uint256,uint256)
-          handler: handleStrategyExecutionLossCharged
-        - event: ExecutionLossReset(uint256)
-          handler: handleStrategyExecutionLossReset
+        - event: AddLiquidity(indexed uint256,indexed uint256,uint256)
+          handler: handleStrategyAddLiquidity
+        - event: RemoveLiquidity(indexed uint256,indexed uint256,uint256)
+          handler: handleStrategyRemoveLiquidity
+        - event: Rebalance(bool,uint256,int256)
+          handler: handleStrategyRebalance
+        - event: ReturnCash(uint256)
+          handler: handleStrategyReturnCash
+        - event: SwapCash(indexed address,indexed address,uint256,uint256)
+          handler: handleStrategySwapCash
+        - event: ChargeExecutionLoss(uint256,uint256)
+          handler: handleStrategyChargeExecutionLoss
+        - event: ResetExecutionLoss(uint256)
+          handler: handleStrategyResetExecutionLoss

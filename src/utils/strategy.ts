@@ -81,9 +81,7 @@ export function loadOrCreateStrategyVault(vaultAddress: Address, subgraphConfig:
   vault.totalAssets = ZERO_BI
   vault.totalSupply = ZERO_BI
   vault.sharePrice = ONE_BD
-  vault.highWaterMark = ZERO_BI
   vault.cumulativeManagementFeeShare = ZERO_BI
-  vault.cumulativePerformanceFeeShare = ZERO_BI
   vault.cumulativePerformanceFeeAssets = ZERO_BI
   vault.pendingRedeemShare = ZERO_BI
   vault.pendingRequestCount = ZERO_BI
@@ -235,7 +233,7 @@ function writeHourDataTotals(row: StrategyVaultHourData, vault: StrategyVault, b
 }
 
 /**
- * A share-price point from the vault's own events (FeeAccrued, Deposit, RedeemFunded): refreshes the totals of the
+ * A share-price point from the vault's own events (AccrueFees, Deposit, FundRedeem): refreshes the totals of the
  * hour's row with no eth_call and leaves its position and price values as the poll wrote them. Only the event that
  * opens the hour's row, before the poll reached that hour, reads those four values once, so no row starts without
  * them. An empty vault has no price, so it writes nothing.

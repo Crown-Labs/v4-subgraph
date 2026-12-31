@@ -2,17 +2,17 @@ import { Bytes, ethereum } from '@graphprotocol/graph-ts'
 import { afterEach, assert, beforeEach, clearStore, dataSourceMock, describe, test } from 'matchstick-as'
 
 import { handleDelistCollateral } from '../../src/mappings/bank'
-import { DelistCollateral } from '../../src/types/KittycornBank/KittycornBank'
+import { DelistCollateralPool } from '../../src/types/KittycornBank/KittycornBank'
 import {
   BASE_SEPOLIA_NETWORK,
-  setConfigCollateral,
+  setCollateralPool,
   TOKENIZED_POOL_ID,
   UNKNOWN_POOL_ID,
 } from '../utils/baseSepoliaFixtures'
 import { MOCK_EVENT } from './constants'
 
-function delistCollateral(poolId: string): void {
-  const event = new DelistCollateral(
+function delistCollateralPool(poolId: string): void {
+  const event = new DelistCollateralPool(
     MOCK_EVENT.address,
     MOCK_EVENT.logIndex,
     MOCK_EVENT.transactionLogIndex,
@@ -28,7 +28,7 @@ function delistCollateral(poolId: string): void {
 describe('handleDelistCollateral', () => {
   beforeEach(() => {
     dataSourceMock.setNetwork(BASE_SEPOLIA_NETWORK)
-    setConfigCollateral(TOKENIZED_POOL_ID)
+    setCollateralPool(TOKENIZED_POOL_ID)
   })
 
   afterEach(() => {
@@ -39,7 +39,7 @@ describe('handleDelistCollateral', () => {
   test('clears allowCollateral and keeps the pool configured with its terms', () => {
     assert.fieldEquals('PoolAllowCollateral', TOKENIZED_POOL_ID, 'allowCollateral', 'true')
 
-    delistCollateral(TOKENIZED_POOL_ID)
+    delistCollateralPool(TOKENIZED_POOL_ID)
 
     assert.entityCount('PoolAllowCollateral', 1)
     assert.fieldEquals('PoolAllowCollateral', TOKENIZED_POOL_ID, 'allowCollateral', 'false')
@@ -49,7 +49,7 @@ describe('handleDelistCollateral', () => {
   })
 
   test('a delist for a pool that was never configured creates nothing', () => {
-    delistCollateral(UNKNOWN_POOL_ID)
+    delistCollateralPool(UNKNOWN_POOL_ID)
 
     assert.entityCount('PoolAllowCollateral', 1)
     assert.notInStore('PoolAllowCollateral', UNKNOWN_POOL_ID)
