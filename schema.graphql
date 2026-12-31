@@ -860,7 +860,8 @@ type Trend @entity {
 
 # One UTC day of a token's trend: id = <token>-<day>. The days up to the seed come from the closes given to seed(),
 # read from that transaction's input; later days are the oracle prices the contract took. A day nobody updated on has
-# the price of the next update, as in the contract.
+# the price of the next update, as in the contract. An update takes in three days at most: the owner fills a longer
+# gap, and those days have the closes given to fill(), read from that transaction's input.
 type TrendDayData @entity(immutable: true) {
   id: ID!
   token: Bytes!
@@ -874,7 +875,7 @@ type TrendDayData @entity(immutable: true) {
   slow: BigInt
   # fast > slow; null while slow is
   uptrend: Boolean
-  # true for a day of the seeded history
+  # true for a day of the seeded history; false for a day an update or a fill wrote
   seeded: Boolean!
 }
 

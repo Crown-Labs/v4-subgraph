@@ -42,7 +42,7 @@ import {
 import { handleSubscription } from './subscribe'
 import { handleSwap } from './swap'
 import { handleTransfer } from './transfer'
-import { handleTrendSeed, handleTrendUpdate } from './trend'
+import { handleTrendFill, handleTrendSeed, handleTrendUpdate } from './trend'
 import { handleUnsubscription } from './unsubscribe'
 
 export {
@@ -85,6 +85,7 @@ export {
   handleSubscription,
   handleSwap,
   handleTransfer,
+  handleTrendFill,
   handleTrendSeed,
   handleTrendUpdate,
   handleUnsubscription,

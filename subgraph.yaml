@@ -178,6 +178,8 @@ dataSources:
           handler: handleTrendSeed
         - event: Update(indexed address,uint256,uint256,uint256,uint256)
           handler: handleTrendUpdate
+        - event: Fill(indexed address,uint256,uint256,uint256)
+          handler: handleTrendFill
 templates:
   - kind: ethereum/contract
     name: KittycornVault

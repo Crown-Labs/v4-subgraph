@@ -1,6 +1,6 @@
 import { BigInt, ByteArray, Bytes, ethereum, log } from '@graphprotocol/graph-ts'
 
-import { Seed, Update } from '../types/KittycornTrend/KittycornTrend'
+import { Fill, Seed, Update } from '../types/KittycornTrend/KittycornTrend'
 import { Trend, TrendDayData } from '../types/schema'
 import { ZERO_BI } from '../utils/constants'
 
@@ -16,6 +16,8 @@ const TWO = BigInt.fromI32(2)
 
 // seed(address,uint256[],uint256)
 const SEED_SELECTOR = '0xe52b284b'
+// fill(address,uint256[])
+const FILL_SELECTOR = '0x567bad0f'
 // A function's arguments are encoded like a tuple without its leading offset word; ethereum.decode wants that word.
 const TUPLE_OFFSET = '0x0000000000000000000000000000000000000000000000000000000000000020'
 
@@ -27,6 +29,10 @@ export function handleTrendUpdate(event: Update): void {
   handleTrendUpdateHelper(event)
 }
 
+export function handleTrendFill(event: Fill): void {
+  handleTrendFillHelper(event)
+}
+
 // One day of an exponential moving average, as KittycornTrend._next computes it. `price` is in oracle units.
 function nextAverage(value: BigInt, price: BigInt, days: i32): BigInt {
   return price
@@ -36,15 +42,30 @@ function nextAverage(value: BigInt, price: BigInt, days: i32): BigInt {
     .div(BigInt.fromI32(days + 1))
 }
 
-// The closes passed to seed(), or an empty list when the transaction is not a direct call of it (a multisig, say).
-function seedCloses(event: Seed): BigInt[] {
+// The arguments of the transaction when it calls `selector` directly, decoded as `types`; null when it calls
+// something else (a multisig, say).
+function directCallArguments(event: ethereum.Event, selector: string, types: string): ethereum.Tuple | null {
   const input = event.transaction.input
-  if (input.length <= 4 || !input.toHexString().startsWith(SEED_SELECTOR)) return []
+  if (input.length <= 4 || !input.toHexString().startsWith(selector)) return null
   const tuple = ByteArray.fromHexString(TUPLE_OFFSET).concat(Bytes.fromUint8Array(input.subarray(4)))
-  const decoded = ethereum.decode('(address,uint256[],uint256)', Bytes.fromByteArray(tuple))
-  if (decoded === null) return []
-  const values = decoded.toTuple()
+  const decoded = ethereum.decode(types, Bytes.fromByteArray(tuple))
+  if (decoded === null) return null
+  return decoded.toTuple()
+}
+
+// The closes passed to seed(), or an empty list when the transaction is not a direct call of it.
+function seedCloses(event: Seed): BigInt[] {
+  const values = directCallArguments(event, SEED_SELECTOR, '(address,uint256[],uint256)')
+  if (values === null) return []
   if (values[0].toAddress() != event.params.token || values[2].toBigInt() != event.params.day) return []
+  return values[1].toBigIntArray()
+}
+
+// The closes passed to fill(), or an empty list when the transaction is not a direct call of it.
+function fillCloses(event: Fill): BigInt[] {
+  const values = directCallArguments(event, FILL_SELECTOR, '(address,uint256[])')
+  if (values === null) return []
+  if (values[0].toAddress() != event.params.token) return []
   return values[1].toBigIntArray()
 }
 
@@ -144,5 +165,44 @@ export function handleTrendUpdateHelper(event: Update): void {
     }
   }
   saveTrendDay(token, last, price, event.params.fast, event.params.slow, false)
+  saveTrend(token, last, event.params.fast, event.params.slow, event)
+}
+
+// The owner filled the days nobody updated on: one close per day after the stored one, the last of them `day`. One
+// row per day, each a step of the stored averages by its own close; the last has the event's own values. A day's row
+// is written once, so the rows are written only when the closes are known and continue the stored day.
+export function handleTrendFillHelper(event: Fill): void {
+  const token = event.params.token
+  const last = event.params.day
+  const closes = fillCloses(event)
+  const trend = Trend.load(token.toHexString())
+  if (closes.length == 0) {
+    log.warning('Fill {}: no history, the fill was not a direct call', [token.toHexString()])
+  } else if (trend !== null && last.minus(trend.day).equals(BigInt.fromI32(closes.length))) {
+    let fast = trend.fast
+    let slow = trend.slow
+    for (let i = 0; i < closes.length; i++) {
+      fast = nextAverage(fast, closes[i], FAST_DAYS)
+      slow = nextAverage(slow, closes[i], SLOW_DAYS)
+      const day = last.minus(BigInt.fromI32(closes.length - 1 - i))
+      if (i < closes.length - 1) saveTrendDay(token, day, closes[i], fast, slow, false)
+      else saveTrendDay(token, day, closes[i], event.params.fast, event.params.slow, false)
+    }
+    if (fast != event.params.fast || slow != event.params.slow) {
+      log.error('Fill {}: the closes give {} / {}, the contract has {} / {}', [
+        token.toHexString(),
+        fast.toString(),
+        slow.toString(),
+        event.params.fast.toString(),
+        event.params.slow.toString(),
+      ])
+    }
+  } else {
+    log.warning('Fill {}: {} closes do not continue the stored trend to day {}, no history', [
+      token.toHexString(),
+      closes.length.toString(),
+      last.toString(),
+    ])
+  }
   saveTrend(token, last, event.params.fast, event.params.slow, event)
 }
