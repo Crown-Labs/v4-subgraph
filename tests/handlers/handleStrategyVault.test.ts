@@ -952,7 +952,6 @@ describe('strategy vault events', () => {
 
     // an empty pair is not a share price: no hour row, price stays 1
     assert.fieldEquals('StrategyVault', VAULT, 'sharePrice', '1')
-    assert.fieldEquals('StrategyVault', VAULT, 'highWaterMark', '1000000000000000000000')
     assert.entityCount('StrategyVaultHourData', 0)
 
     transfer(ZERO, ALICE, '42785327000000')
@@ -1013,7 +1012,6 @@ describe('strategy vault events', () => {
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '50')
     assert.fieldEquals('StrategyVault', VAULT, 'reservedAsset', '47')
     assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeAssets', '3')
-    assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeShare', '0')
   })
 
   test('a later deposit: FeeAccrued reports the totals before the mint, and the fee shares it minted', () => {
@@ -1028,9 +1026,7 @@ describe('strategy vault events', () => {
 
     assert.fieldEquals('StrategyVault', VAULT, 'totalAssets', '102000000')
     assert.fieldEquals('StrategyVault', VAULT, 'totalSupply', '100002000000000')
-    assert.fieldEquals('StrategyVault', VAULT, 'highWaterMark', '1010000000000000000000')
     assert.fieldEquals('StrategyVault', VAULT, 'cumulativeManagementFeeShare', '1500000000')
-    assert.fieldEquals('StrategyVault', VAULT, 'cumulativePerformanceFeeShare', '500000000')
     const priceBefore = vault().sharePrice.toString()
     assert.stringEquals(priceBefore.slice(0, 10), '1.01997960')
     assert.stringEquals(StrategyVaultHourData.load(HOUR_ID)!.sharePrice.toString(), priceBefore)

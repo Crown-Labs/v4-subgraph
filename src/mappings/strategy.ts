@@ -140,9 +140,7 @@ export function handleStrategyVaultFeeAccruedHelper(event: FeeAccrued, subgraphC
   vault.totalAssets = event.params.totalAssets
   vault.totalSupply = event.params.totalSupply
   vault.sharePrice = strategySharePrice(vault)
-  vault.highWaterMark = event.params.highWaterMark
   vault.cumulativeManagementFeeShare = vault.cumulativeManagementFeeShare.plus(event.params.managementShare)
-  vault.cumulativePerformanceFeeShare = vault.cumulativePerformanceFeeShare.plus(event.params.performanceShare)
   vault.save()
   refreshStrategyVaultHourData(vault, event.block, subgraphConfig)
 }

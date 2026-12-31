@@ -81,9 +81,7 @@ export function loadOrCreateStrategyVault(vaultAddress: Address, subgraphConfig:
   vault.totalAssets = ZERO_BI
   vault.totalSupply = ZERO_BI
   vault.sharePrice = ONE_BD
-  vault.highWaterMark = ZERO_BI
   vault.cumulativeManagementFeeShare = ZERO_BI
-  vault.cumulativePerformanceFeeShare = ZERO_BI
   vault.cumulativePerformanceFeeAssets = ZERO_BI
   vault.pendingRedeemShare = ZERO_BI
   vault.pendingRequestCount = ZERO_BI
